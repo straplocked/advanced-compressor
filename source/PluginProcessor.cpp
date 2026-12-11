@@ -87,27 +87,25 @@ void AdvancedCompressorProcessor::processBlock (juce::AudioBuffer<float>& buffer
     auto params = paramAttachment.getCurrentParameters();
     compressorEngine.updateParameters (params);
 
+    // Only the main bus is processed. When the host enables the sidechain bus,
+    // `buffer` also carries its channels (main inputs first, then sidechain), and
+    // the engine is prepared for the main channel count only.
+    auto mainBuffer = getBusBuffer (buffer, true, 0);
+
     // Pre-compressor spectrum
     bool analyzerOn = params.analyzerOn;
     if (analyzerOn && params.analyzerPre)
-        fftProcessorPre.pushSamples (buffer, buffer.getNumSamples());
+        fftProcessorPre.pushSamples (mainBuffer, mainBuffer.getNumSamples());
 
-    // Get sidechain buffer if available
+    // Get sidechain buffer if available (a view into `buffer`, no copy)
     const juce::AudioBuffer<float>* sidechainBuffer = nullptr;
     juce::AudioBuffer<float> scBuf;
-    if (params.scExternal && getBus (true, 1) != nullptr && getBus (true, 1)->isEnabled())
+    if (params.scExternal && getBusCount (true) > 1)
     {
-        auto scChannels = getBus (true, 1)->getNumberOfChannels();
-        if (scChannels > 0)
+        auto* scBus = getBus (true, 1);
+        if (scBus != nullptr && scBus->isEnabled() && scBus->getNumberOfChannels() > 0)
         {
-            // The sidechain input is interleaved in the main buffer after the main input channels
-            int mainChannels = getBus (true, 0)->getNumberOfChannels();
-            scBuf.setSize (scChannels, buffer.getNumSamples(), false, false, true);
-            for (int ch = 0; ch < scChannels; ++ch)
-            {
-                if (mainChannels + ch < buffer.getNumChannels())
-                    scBuf.copyFrom (ch, 0, buffer, mainChannels + ch, 0, buffer.getNumSamples());
-            }
+            scBuf = getBusBuffer (buffer, true, 1);
             sidechainBuffer = &scBuf;
         }
     }
@@ -116,16 +114,11 @@ void AdvancedCompressorProcessor::processBlock (juce::AudioBuffer<float>& buffer
     midiLearnManager.processMidi (midiMessages);
 
     // Process compression
-    compressorEngine.process (buffer, sidechainBuffer, midiMessages, getPlayHead());
+    compressorEngine.process (mainBuffer, sidechainBuffer, midiMessages, getPlayHead());
 
     // Post-compressor spectrum
     if (analyzerOn)
-    {
-        if (!params.analyzerPre)
-            fftProcessorPost.pushSamples (buffer, buffer.getNumSamples());
-        else
-            fftProcessorPost.pushSamples (buffer, buffer.getNumSamples());
-    }
+        fftProcessorPost.pushSamples (mainBuffer, mainBuffer.getNumSamples());
 
     // Report latency
     setLatencySamples (compressorEngine.getLatencySamples());
