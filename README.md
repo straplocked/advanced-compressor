@@ -3,7 +3,7 @@
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Build](https://github.com/straplocked/advanced-compressor/actions/workflows/build.yml/badge.svg)](https://github.com/straplocked/advanced-compressor/actions/workflows/build.yml)
 
-A professional dynamics compressor audio plugin built with [JUCE 7](https://juce.com/). Features 14 compression styles (including upward and combined downward+upward), character saturation (Tube/Diode/Bright), 6-band sidechain EQ, M/S processing, oversampling up to 32x, host-synced rhythmic compression, undo/redo, A/B comparison, delta listen mode, auto threshold, MIDI trigger, and a real-time spectrum analyzer.
+A professional dynamics compressor audio plugin built with [JUCE 8](https://juce.com/). Features 14 compression styles (including upward and combined downward+upward), character saturation (Tube/Diode/Bright), 6-band sidechain EQ, M/S processing, oversampling up to 32x, host-synced rhythmic compression, undo/redo, A/B comparison, delta listen mode, auto threshold, MIDI trigger, and a real-time spectrum analyzer.
 
 ![Advanced Compressor](docs/images/plugin-screenshot.png)
 
@@ -79,7 +79,7 @@ Each mode has an adjustable **Drive** parameter (0-24 dB) with automatic gain co
 
 - CMake 3.25+
 - C++20 compiler (Clang 14+, GCC 12+, MSVC 2022+)
-- JUCE 7.0.12 (included as git submodule)
+- JUCE 8.0.18 (included as git submodule)
 
 ### macOS
 
@@ -168,7 +168,7 @@ advanced-compressor/
 
 ## Tech Stack
 
-- **Framework**: JUCE 7.0.12
+- **Framework**: JUCE 8.0.18
 - **Language**: C++20
 - **Build**: CMake 3.25+
 - **DSP**: Cytomic TPT SVF filters, one-pole envelope followers

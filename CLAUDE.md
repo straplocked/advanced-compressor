@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Advanced Compressor is a JUCE 7 audio plugin (VST3/AU/CLAP/Standalone) implementing a professional dynamics compressor with 14 styles (including upward and TTM), character saturation, 6-band sidechain EQ, M/S processing, oversampling up to 32x, host-synced rhythmic compression, undo/redo, A/B comparison, and delta monitoring. Sister plugin to Advanced EQ (`../advanced-eq`).
+Advanced Compressor is a JUCE 8 audio plugin (VST3/AU/CLAP/Standalone) implementing a professional dynamics compressor with 14 styles (including upward and TTM), character saturation, 6-band sidechain EQ, M/S processing, oversampling up to 32x, host-synced rhythmic compression, undo/redo, A/B comparison, and delta monitoring. Sister plugin to Advanced EQ (`../advanced-eq`).
 
 ![Advanced Compressor](docs/images/plugin-screenshot.png)
 
@@ -12,7 +12,7 @@ Advanced Compressor is a JUCE 7 audio plugin (VST3/AU/CLAP/Standalone) implement
 cmake -B build && cmake --build build
 ```
 
-Requires CMake 3.25+, C++20 compiler, JUCE 7.0.12 (submodule). Builds Standalone + VST3 + AU (macOS).
+Requires CMake 3.25+, C++20 compiler, JUCE 8.0.18 (submodule). Builds Standalone + VST3 + AU (macOS).
 
 ## Architecture
 

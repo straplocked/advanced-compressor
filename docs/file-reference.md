@@ -92,4 +92,4 @@ Complete listing of all source files with descriptions.
 |------|-------------|
 | `CMakeLists.txt` | Main build config. Target `AdvancedCompressor`, codes ACmP/ACm1, VST3+AU+Standalone+CLAP+AAX formats, C++20, -ffast-math. |
 | `cmake/PlatformDefaults.cmake` | Platform compiler flags: macOS universal binary (arm64+x86_64), deployment target 10.13, warning levels. |
-| `.gitmodules` | Git submodules: JUCE 7.0.12 + clap-juce-extensions. |
+| `.gitmodules` | Git submodules: JUCE 8.0.18 + clap-juce-extensions. |
