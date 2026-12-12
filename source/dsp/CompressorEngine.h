@@ -51,6 +51,13 @@ public:
     int getLatencySamples() const;
     int getMaxLatencySamples() const { return dryDelay.getMaxDelay(); }
 
+    // True while a lookahead/oversampling change is being faded in or out.
+    bool isLatencyTransitionActive() const { return transition != Transition::idle; }
+
+    // Lookahead/oversampling changes during playback are faded out, applied
+    // at silence, held until the new path is primed, then faded back in.
+    static constexpr double kTransitionFadeMs = 10.0;
+
     // Auto gain (static, Pro-C style): makeup in dB for the current curve.
     static float computeStaticAutoGainDB (float threshold, float ratio, float knee, float range, int style);
 
@@ -64,11 +71,28 @@ private:
     void prepareRateDependent (double processingRate);
     void applyCoreParameters();
 
+    // Latency-changing settings (lookahead, oversampling) requested by the
+    // parameters vs. the ones the audio path currently runs with.
+    int computeTargetLookahead (const CompressorParameters& params) const;
+    bool latencyChangePending() const;
+    void applyLatencyChange();   // switches to the targets (at silence)
+    void applyTransitionGain (juce::AudioBuffer<float>& buffer);
+
+    enum class Transition { idle, fadingOut, holding, fadingIn };
+
     double currentSampleRate = 44100.0;
     double processingRate = 44100.0;  // sample rate the detector/envelope run at
     int currentBlockSize = 512;
     int preparedChannels = 2;
-    int preparedFactorIndex = -1;
+    int targetFactorIndex = 0;
+    int targetLookaheadSamples = 0;
+
+    Transition transition = Transition::idle;
+    float transitionGain = 1.0f;   // 0..1, shaped with smoothstep when applied
+    float transitionStep = 0.0f;   // per host sample
+    int transitionHold = 0;        // samples of silence left before fading in
+    bool hasProcessed = false;     // audio has run since prepare/reset
+    int samplesSinceFactorSwitch = 0;   // host samples the current wet path has run (saturating)
 
     // Per-channel compressor cores (L, R)
     std::array<CompressorCore, 2> cores;

@@ -12,6 +12,7 @@
 #include "CompressorEngine.h"
 #include "StaticCurve.h"
 #include "../utils/MathUtils.h"
+#include <limits>
 
 namespace
 {
@@ -44,9 +45,9 @@ void CompressorEngine::prepare (double sampleRate, int maxBlockSize, int numChan
 
     oversampler.prepare (sampleRate, currentBlockSize, preparedChannels);
     scOversampler.prepare (sampleRate, currentBlockSize, 2);
-    oversampler.setFactor (cachedParams.oversample);
-    scOversampler.setFactor (cachedParams.oversample);
-    preparedFactorIndex = -1;   // force rate-dependent prepare
+    targetFactorIndex = juce::jlimit (0, Oversampler::kMaxFactorIndex, cachedParams.oversample);
+    oversampler.setFactor (targetFactorIndex);
+    scOversampler.setFactor (targetFactorIndex);
 
     for (auto& cp : characterProcessors)
         cp.prepare (sampleRate);
@@ -72,6 +73,10 @@ void CompressorEngine::prepare (double sampleRate, int maxBlockSize, int numChan
 
     meterData.prepare (sampleRate);
 
+    transitionStep = (float) (1.0 / juce::jmax (1.0, kTransitionFadeMs * 0.001 * sampleRate));
+    prepareRateDependent (oversampler.getUpsampledRate());
+
+    hasProcessed = false;
     updateParameters (cachedParams);
     reset();
 }
@@ -86,6 +91,7 @@ void CompressorEngine::prepareRateDependent (double rate)
     for (auto& ch : lookaheadBuffer)
         std::fill (ch.begin(), ch.end(), 0.0f);
     lookaheadWritePos = 0;
+    applyCoreParameters();
 }
 
 void CompressorEngine::reset()
@@ -112,6 +118,92 @@ void CompressorEngine::reset()
 
     meterGRL = meterGRR = 0.0f;
     meterData.reset();
+
+    // A reset starts a new stream: any pending latency change applies now.
+    // Cleared buffers are valid history for a stream that starts from silence.
+    hasProcessed = false;
+    if (latencyChangePending())
+        applyLatencyChange();
+    samplesSinceFactorSwitch = std::numeric_limits<int>::max() / 2;
+    transition = Transition::idle;
+    transitionGain = 1.0f;
+    transitionHold = 0;
+}
+
+int CompressorEngine::computeTargetLookahead (const CompressorParameters& params) const
+{
+    return juce::jlimit (0, (int) std::ceil (Constants::kMaxLookaheadMs * 0.001 * currentSampleRate),
+                         CompressorMath::msToSamples (params.lookaheadMs, currentSampleRate));
+}
+
+bool CompressorEngine::latencyChangePending() const
+{
+    return targetFactorIndex != oversampler.getFactorIndex() || targetLookaheadSamples != lookaheadSamples;
+}
+
+void CompressorEngine::applyLatencyChange()
+{
+    if (targetFactorIndex != oversampler.getFactorIndex())
+    {
+        // Every factor is pre-built, so this is allocation-free. The new
+        // filters start from silence; the envelope keeps its GR.
+        oversampler.setFactor (targetFactorIndex);
+        scOversampler.setFactor (targetFactorIndex);
+        processingRate = oversampler.getUpsampledRate();
+        for (auto& core : cores)
+            core.changeSampleRateKeepingState (processingRate);
+        for (auto& sc : sidechainEQ)
+        {
+            sc.prepare (processingRate);
+            sc.reset();
+        }
+        for (auto& ch : lookaheadBuffer)
+            std::fill (ch.begin(), ch.end(), 0.0f);
+        lookaheadWritePos = 0;
+        applyCoreParameters();
+        samplesSinceFactorSwitch = 0;
+    }
+
+    // The lookahead line and the oversampling filters only hold valid history
+    // for as long as the current factor has run (the line is cleared on a
+    // factor switch). Stay silent until the new path has produced a full
+    // latency of real output, then fade in.
+    lookaheadSamples = targetLookaheadSamples;
+    transitionHold = juce::jmax (0, lookaheadSamples + oversampler.getLatencySamples() - samplesSinceFactorSwitch);
+}
+
+void CompressorEngine::applyTransitionGain (juce::AudioBuffer<float>& buffer)
+{
+    if (transition == Transition::idle)
+        return;
+
+    const int n = buffer.getNumSamples();
+    const int numCh = buffer.getNumChannels();
+    for (int i = 0; i < n; ++i)
+    {
+        switch (transition)
+        {
+            case Transition::fadingOut:
+                transitionGain = juce::jmax (0.0f, transitionGain - transitionStep);
+                break;
+            case Transition::holding:
+                transitionGain = 0.0f;
+                if (--transitionHold <= 0)
+                    transition = Transition::fadingIn;
+                break;
+            case Transition::fadingIn:
+                transitionGain = juce::jmin (1.0f, transitionGain + transitionStep);
+                if (transitionGain >= 1.0f)
+                    transition = Transition::idle;
+                break;
+            case Transition::idle:
+                break;
+        }
+
+        const float g = transitionGain * transitionGain * (3.0f - 2.0f * transitionGain);   // smoothstep
+        for (int ch = 0; ch < numCh; ++ch)
+            buffer.getWritePointer (ch)[i] *= g;
+    }
 }
 
 void CompressorEngine::applyCoreParameters()
@@ -166,19 +258,29 @@ void CompressorEngine::updateParameters (const CompressorParameters& params)
     cachedParams = params;
     effectiveThreshold = params.threshold;
 
-    // Oversampling: every factor is pre-built, so this is allocation-free.
-    oversampler.setFactor (params.oversample);
-    scOversampler.setFactor (params.oversample);
-    if (oversampler.getFactorIndex() != preparedFactorIndex)
-    {
-        preparedFactorIndex = oversampler.getFactorIndex();
-        prepareRateDependent (oversampler.getUpsampledRate());
-    }
-
     applyCoreParameters();
 
-    lookaheadSamples = juce::jlimit (0, (int) std::ceil (Constants::kMaxLookaheadMs * 0.001 * currentSampleRate),
-                                     CompressorMath::msToSamples (params.lookaheadMs, currentSampleRate));
+    // Lookahead and oversampling change the latency and the wet path. Before
+    // audio runs they apply at once; during playback they are faded.
+    targetFactorIndex = juce::jlimit (0, Oversampler::kMaxFactorIndex, params.oversample);
+    targetLookaheadSamples = computeTargetLookahead (params);
+    if (! hasProcessed)
+    {
+        if (latencyChangePending())
+            applyLatencyChange();
+        samplesSinceFactorSwitch = std::numeric_limits<int>::max() / 2;
+        transition = Transition::idle;
+        transitionGain = 1.0f;
+    }
+    else if (latencyChangePending())
+    {
+        if (transition != Transition::fadingOut)
+            transition = Transition::fadingOut;   // continues from the current gain
+    }
+    else if (transition == Transition::fadingOut)
+    {
+        transition = Transition::fadingIn;        // change was undone before it applied
+    }
 
     // Character processing (runs at the oversampled rate)
     auto charMode = static_cast<CharacterMode> (params.charMode);
@@ -222,17 +324,24 @@ void CompressorEngine::process (juce::AudioBuffer<float>& buffer,
     if (total <= 0 || numCh <= 0)
         return;
 
-    if (total <= currentBlockSize && buffer.getNumChannels() <= preparedChannels)
+    // Process in views of at most the prepared size (views over existing
+    // memory do not allocate). A pending lookahead/oversampling change also
+    // splits the block at the sample where the fade-out reaches silence.
+    int start = 0;
+    while (start < total)
     {
-        processChunk (buffer, sidechainBuffer, midiMessages, 0, playHead);
-        return;
-    }
+        if (transition == Transition::fadingOut && transitionGain <= 0.0f)
+        {
+            applyLatencyChange();
+            transition = Transition::holding;
+            if (transitionHold <= 0)
+                transition = Transition::fadingIn;
+        }
 
-    // Host sent more samples (or channels) than prepared: process in views.
-    // AudioBuffer views over existing memory do not allocate.
-    for (int start = 0; start < total; start += currentBlockSize)
-    {
-        const int len = juce::jmin (currentBlockSize, total - start);
+        int len = juce::jmin (currentBlockSize, total - start);
+        if (transition == Transition::fadingOut)
+            len = juce::jmin (len, juce::jmax (1, (int) std::ceil (transitionGain / transitionStep)));
+
         juce::AudioBuffer<float> view (buffer.getArrayOfWritePointers(), numCh, start, len);
 
         if (sidechainBuffer != nullptr && sidechainBuffer->getNumChannels() > 0
@@ -246,6 +355,15 @@ void CompressorEngine::process (juce::AudioBuffer<float>& buffer,
         {
             processChunk (view, nullptr, midiMessages, start, playHead);
         }
+        start += len;
+    }
+
+    // Switch as soon as silence is reached so the new latency is reported
+    // with this block.
+    if (transition == Transition::fadingOut && transitionGain <= 0.0f)
+    {
+        applyLatencyChange();
+        transition = transitionHold > 0 ? Transition::holding : Transition::fadingIn;
     }
 }
 
@@ -398,7 +516,8 @@ void CompressorEngine::processChunk (juce::AudioBuffer<float>& buffer,
         const float gainL = MathUtils::dbToGain (grL);
         const float gainR = MathUtils::dbToGain (grR);
 
-        if (laSamples > 0)
+        // The line is written even at zero lookahead so that a later
+        // lookahead change reads valid history (read == write at 0).
         {
             int readPos = lookaheadWritePos - laSamples;
             if (readPos < 0)
@@ -413,12 +532,6 @@ void CompressorEngine::processChunk (juce::AudioBuffer<float>& buffer,
             }
             if (++lookaheadWritePos >= maxLA)
                 lookaheadWritePos = 0;
-        }
-        else
-        {
-            osL[i] *= gainL;
-            if (osR != nullptr)
-                osR[i] *= gainR;
         }
 
         if (std::abs (grL) > std::abs (blockGRL)) blockGRL = grL;
@@ -498,6 +611,11 @@ void CompressorEngine::processChunk (juce::AudioBuffer<float>& buffer,
             }
         }
     }
+
+    applyTransitionGain (buffer);
+    hasProcessed = true;
+    if (samplesSinceFactorSwitch < std::numeric_limits<int>::max() / 2)
+        samplesSinceFactorSwitch += numSamples;
 
     meterData.pushOutputLevel (buffer);
 }
