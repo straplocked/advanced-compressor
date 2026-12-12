@@ -35,6 +35,7 @@ public:
     void reset()
     {
         dcBlockState = 0.0f;
+        dcBlockPrev = 0.0f;
     }
 
     void setMode (CharacterMode mode) { currentMode = mode; }
@@ -99,9 +100,15 @@ private:
     // Bright character (adds high harmonics via polynomial)
     static float brightWaveshaper (float x)
     {
-        // Chebyshev-like polynomial adding odd harmonics
-        float x2 = x * x;
-        return x * (1.0f + 0.15f * x2 - 0.05f * x2 * x2);
+        // Chebyshev-like polynomial adding odd harmonics.
+        // f(x) = x + 0.15x^3 - 0.05x^5 is only monotonic up to |x| = kBrightKnee,
+        // beyond which it folds back and diverges (24 dB drive on a 0 dBFS
+        // signal produced output around +70 dBFS). Hold the peak value past the
+        // turning point: f'(kBrightKnee) = 0, so the curve stays C1-continuous.
+        constexpr float kBrightKnee = 1.758741f;   // root of 1 + 0.45x^2 - 0.25x^4
+        float clamped = std::clamp (x, -kBrightKnee, kBrightKnee);
+        float x2 = clamped * clamped;
+        return clamped * (1.0f + 0.15f * x2 - 0.05f * x2 * x2);
     }
 
     CharacterMode currentMode = CharacterMode::Off;
