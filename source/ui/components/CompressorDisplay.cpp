@@ -119,7 +119,12 @@ void CompressorDisplay::timerCallback()
         visualiserPre.pushFrame (spectrumPre.getSmoothedMagnitudes().data(), spectrumPre.getNumPoints());
     if (displayParams.analyzerOn
         && spectrumPost.update (processor.getFFTProcessorPost(), specW, specH))
+    {
+        auto& fft = processor.getFFTProcessorPost();
         visualiserPost.pushFrame (spectrumPost.getSmoothedMagnitudes().data(), spectrumPost.getNumPoints());
+        visualiserPost.pushRawBins (fft.getMagnitudeBuffer().getReadPointer(), fft.getNumBins(),
+                                    (float) (fft.getSampleRate() / (double) Constants::kFFTSize));
+    }
 
     const float dt = 1.0f / (float) Constants::kUITimerHz;
     visualiserPre.tick (dt);
