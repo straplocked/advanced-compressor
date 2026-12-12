@@ -155,6 +155,57 @@ public:
             expectWithinAbsoluteError (p.getAPVTS().getRawParameterValue (ParamIDs::kThreshold)->load(), -30.0f, 0.05f);
         }
 
+        beginTest ("Host automation and MIDI CC never enter the undo history");
+        {
+            AdvancedCompressorProcessor p;
+            auto* thr = p.getAPVTS().getParameter (ParamIDs::kThreshold);
+            auto* ratio = p.getAPVTS().getParameter (ParamIDs::kRatio);
+            for (int i = 0; i < 200; ++i)   // automation playback: no gestures
+            {
+                thr->setValueNotifyingHost ((float) i / 200.0f);
+                p.getAPVTS().copyState();
+            }
+            expect (! p.getUndoManager().canUndo(), "automation was recorded as an undo step");
+
+            // A user gesture, then automation moves the value again: undo
+            // returns to the value before the gesture, redo to its end value.
+            thr->setValueNotifyingHost (thr->convertTo0to1 (-12.0f));
+            ratio->beginChangeGesture();
+            ratio->setValueNotifyingHost (ratio->convertTo0to1 (8.0f));
+            ratio->endChangeGesture();
+            const float ratioBefore = 4.0f;
+            for (int i = 0; i < 50; ++i)
+                thr->setValueNotifyingHost ((float) i / 50.0f);
+            expect (p.getUndoManager().undo());
+            expectWithinAbsoluteError (p.getAPVTS().getRawParameterValue (ParamIDs::kRatio)->load(), ratioBefore, 0.01f);
+            expect (! p.getUndoManager().canUndo(), "only the gesture should be undoable");
+            expect (p.getUndoManager().redo());
+            expectWithinAbsoluteError (p.getAPVTS().getRawParameterValue (ParamIDs::kRatio)->load(), 8.0f, 0.01f);
+        }
+
+        beginTest ("A preset load is one undo step");
+        {
+            AdvancedCompressorProcessor p;
+            auto& pm = p.getPresetManager();
+            expect (pm.getAllPresets().size() > 1);
+            setParam (p, ParamIDs::kThreshold, -7.0f);   // not a gesture: not undoable itself
+            std::vector<float> before;
+            for (auto* prm : p.getParameters())
+                before.push_back (prm->getValue());
+
+            pm.applyPreset (1);
+            bool changed = false;
+            for (size_t i = 0; i < before.size(); ++i)
+                changed = changed || p.getParameters()[(int) i]->getValue() != before[i];
+            expect (changed, "preset 1 should change something");
+
+            expect (p.getUndoManager().undo());
+            for (size_t i = 0; i < before.size(); ++i)
+                expectWithinAbsoluteError (p.getParameters()[(int) i]->getValue(), before[i], 1.0e-6f,
+                                           p.getParameters()[(int) i]->getName (64));
+            expect (! p.getUndoManager().canUndo());
+        }
+
         beginTest ("A/B toggle swaps and restores");
         {
             AdvancedCompressorProcessor p;

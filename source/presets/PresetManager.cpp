@@ -108,13 +108,21 @@ void PresetManager::applyPreset (int presetIndex)
 
     auto& preset = allPresets[(size_t) presetIndex];
 
-    if (! preset.isFactory && preset.sourceFile.existsAsFile())
-        applyUserPresetFromFile (preset.sourceFile);
-    else
+    auto load = [this, &preset]
     {
-        resetToDefaults();
-        applyPresetData (preset.data);
-    }
+        if (! preset.isFactory && preset.sourceFile.existsAsFile())
+            applyUserPresetFromFile (preset.sourceFile);
+        else
+        {
+            resetToDefaults();
+            applyPresetData (preset.data);
+        }
+    };
+
+    if (undoableChange)
+        undoableChange (load);
+    else
+        load();
 
     currentIndex = presetIndex;
     notifyListeners();

@@ -14,6 +14,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PresetData.h"
 #include <vector>
+#include <functional>
 
 class PresetManager
 {
@@ -25,6 +26,10 @@ public:
     std::vector<const Preset*> getPresetsInCategory (const juce::String& category) const;
 
     void applyPreset (int presetIndex);
+
+    // Lets the owner record a preset load as one undo step.
+    using UndoableChangeHandler = std::function<void (const std::function<void()>&)>;
+    void setUndoableChangeHandler (UndoableChangeHandler h) { undoableChange = std::move (h); }
     void nextPreset();
     void previousPreset();
 
@@ -59,6 +64,7 @@ private:
     int currentIndex = -1;
 
     juce::ListenerList<Listener> listeners;
+    UndoableChangeHandler undoableChange;
 
     void rebuildPresetList();
     std::vector<Preset> loadUserPresetsFromDisk() const;

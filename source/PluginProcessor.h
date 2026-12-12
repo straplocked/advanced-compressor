@@ -18,6 +18,7 @@
 #include "parameters/CompressorParameterAttachment.h"
 #include "presets/PresetManager.h"
 #include "midi/MIDILearnManager.h"
+#include "parameters/ParameterUndo.h"
 #include "utils/Constants.h"
 
 class AdvancedCompressorProcessor : public juce::AudioProcessor
@@ -84,21 +85,10 @@ private:
     FFTProcessor fftProcessorPre;
     FFTProcessor fftProcessorPost;
 
-    // Starts a new undo transaction for every UI edit gesture, so Undo steps
-    // back one knob move instead of reverting everything since load.
-    struct UndoGestureListener : juce::AudioProcessorListener
-    {
-        explicit UndoGestureListener (juce::UndoManager& um) : undo (um) {}
-        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
-        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
-        void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int) override
-        {
-            if (juce::MessageManager::existsAndIsCurrentThread())
-                undo.beginNewTransaction();
-        }
-        juce::UndoManager& undo;
-    };
-    UndoGestureListener undoGestureListener { undoManager };
+    // Undo history of user edits only (gestures and preset loads), never
+    // host automation or MIDI CC. Created in the constructor body, after the
+    // parameters exist.
+    std::unique_ptr<ParameterUndo> parameterUndo;
 
     // A/B state storage
     bool currentIsA = true;

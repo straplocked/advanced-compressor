@@ -19,17 +19,22 @@ AdvancedCompressorProcessor::AdvancedCompressorProcessor()
                       .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
                       .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
                       .withInput  ("Sidechain", juce::AudioChannelSet::stereo(), false)),
-      apvts (*this, &undoManager, "AdvancedCompressorState", ParameterLayout::createLayout()),
+      apvts (*this, nullptr, "AdvancedCompressorState", ParameterLayout::createLayout()),
       presetManager (apvts),
       midiLearnManager (apvts)
 {
     paramAttachment.init (apvts);
-    addListener (&undoGestureListener);
+    parameterUndo = std::make_unique<ParameterUndo> (*this, undoManager);
+    presetManager.setUndoableChangeHandler ([this] (const std::function<void()>& change)
+    {
+        parameterUndo->performAsOneStep (change);
+    });
 }
 
 AdvancedCompressorProcessor::~AdvancedCompressorProcessor()
 {
-    removeListener (&undoGestureListener);
+    presetManager.setUndoableChangeHandler (nullptr);
+    parameterUndo.reset();
 }
 
 const juce::String AdvancedCompressorProcessor::getName() const
