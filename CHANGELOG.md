@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Changing lookahead or oversampling while playing no longer clicks (fade out, switch, prime, fade in; GR is kept)
 - Loudness meter: no allocation on the audio thread, O(1) per sample instead of re-summing 3 s every block, integrated gating now updates every 100 ms, and readings are no longer 0.25 LU low
 - CPU: about 7x less at 1x and about half at 4x/8x (loudness meter, cheaper dB conversions)
+- Host automation and MIDI CC no longer fill the undo history; a preset load is one undo step
+- A/B slots are saved with the session
 - Oversampling is now actually applied (it only added reported latency before) and never allocates on the audio thread
 - Dry/wet mix and Delta are latency-aligned with lookahead/oversampling (no comb filtering)
 - Host bypass is latency-compensated; latency is reported from `prepareToPlay`

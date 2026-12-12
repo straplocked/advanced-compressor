@@ -167,6 +167,32 @@ void AdvancedCompressorProcessor::getStateInformation (juce::MemoryBlock& destDa
 {
     auto state = apvts.copyState();
     midiLearnManager.saveToState (state);
+
+    // The inactive A/B slot (and the active one, if stored) travel with the
+    // session, so A/B comparisons survive save/reload like in Pro-C.
+    if (auto old = state.getChildWithName (kABTreeType); old.isValid())
+        state.removeChild (old, nullptr);
+    {
+        const juce::ScopedLock sl (abLock);
+        if (stateA.isValid() || stateB.isValid())
+        {
+            juce::ValueTree ab (kABTreeType);
+            ab.setProperty ("current", currentIsA ? "A" : "B", nullptr);
+            for (auto [name, tree] : { std::pair<const char*, const juce::ValueTree*> { "A", &stateA }, { "B", &stateB } })
+            {
+                if (! tree->isValid())
+                    continue;
+                juce::ValueTree slot (name);
+                auto copy = tree->createCopy();
+                if (auto nested = copy.getChildWithName (kABTreeType); nested.isValid())
+                    copy.removeChild (nested, nullptr);
+                slot.addChild (copy, -1, nullptr);
+                ab.addChild (slot, -1, nullptr);
+            }
+            state.addChild (ab, -1, nullptr);
+        }
+    }
+
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
     copyXmlToBinary (*xml, destData);
 }
@@ -178,12 +204,30 @@ void AdvancedCompressorProcessor::setStateInformation (const void* data, int siz
     {
         auto state = juce::ValueTree::fromXml (*xml);
         midiLearnManager.loadFromState (state);
+
+        {
+            const juce::ScopedLock sl (abLock);
+            stateA = {};
+            stateB = {};
+            currentIsA = true;
+            if (auto ab = state.getChildWithName (kABTreeType); ab.isValid())
+            {
+                if (auto a = ab.getChildWithName ("A"); a.isValid() && a.getNumChildren() > 0)
+                    stateA = a.getChild (0).createCopy();
+                if (auto b = ab.getChildWithName ("B"); b.isValid() && b.getNumChildren() > 0)
+                    stateB = b.getChild (0).createCopy();
+                currentIsA = ab.getProperty ("current", "A").toString() != "B";
+                state.removeChild (ab, nullptr);
+            }
+        }
+
         apvts.replaceState (state);
     }
 }
 
 void AdvancedCompressorProcessor::toggleAB()
 {
+    const juce::ScopedLock sl (abLock);
     if (currentIsA)
     {
         stateA = apvts.copyState();
@@ -201,6 +245,7 @@ void AdvancedCompressorProcessor::toggleAB()
 
 void AdvancedCompressorProcessor::copyAtoB()
 {
+    const juce::ScopedLock sl (abLock);
     if (currentIsA)
         stateB = apvts.copyState();
     else
@@ -213,6 +258,7 @@ void AdvancedCompressorProcessor::copyAtoB()
 
 void AdvancedCompressorProcessor::copyBtoA()
 {
+    const juce::ScopedLock sl (abLock);
     if (!currentIsA)
         stateA = apvts.copyState();
     else

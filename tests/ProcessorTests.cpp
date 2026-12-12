@@ -206,6 +206,40 @@ public:
             expect (! p.getUndoManager().canUndo());
         }
 
+        beginTest ("A/B slots are saved with the session");
+        {
+            AdvancedCompressorProcessor p;
+            setParam (p, ParamIDs::kThreshold, -10.0f);
+            p.toggleAB();                                  // on B
+            setParam (p, ParamIDs::kThreshold, -40.0f);
+
+            juce::MemoryBlock state;
+            p.getStateInformation (state);
+            AdvancedCompressorProcessor q;
+            q.setStateInformation (state.getData(), (int) state.getSize());
+            expect (! q.isStateA(), "should reload on B");
+            expectWithinAbsoluteError (q.getAPVTS().getRawParameterValue (ParamIDs::kThreshold)->load(), -40.0f, 0.05f);
+            q.toggleAB();                                  // back to A
+            expectWithinAbsoluteError (q.getAPVTS().getRawParameterValue (ParamIDs::kThreshold)->load(), -10.0f, 0.05f);
+
+            // Saving again does not nest A/B trees inside each other
+            juce::MemoryBlock s2, s3;
+            q.getStateInformation (s2);
+            AdvancedCompressorProcessor r;
+            r.setStateInformation (s2.getData(), (int) s2.getSize());
+            r.getStateInformation (s3);
+            expect (s2 == s3, "A/B state not stable across round trips");
+            auto xml = juce::AudioProcessor::getXmlFromBinary (s3.getData(), (int) s3.getSize());
+            int abCount = 0;
+            std::function<void (const juce::XmlElement&)> count = [&] (const juce::XmlElement& e)
+            {
+                if (e.hasTagName ("ABCompare")) ++abCount;
+                for (auto* c : e.getChildIterator()) count (*c);
+            };
+            count (*xml);
+            expectEquals (abCount, 1);
+        }
+
         beginTest ("A/B toggle swaps and restores");
         {
             AdvancedCompressorProcessor p;

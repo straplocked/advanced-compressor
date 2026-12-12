@@ -90,7 +90,10 @@ private:
     // parameters exist.
     std::unique_ptr<ParameterUndo> parameterUndo;
 
-    // A/B state storage
+    // A/B state storage (saved with the session). Guarded because hosts may
+    // call get/setStateInformation off the message thread.
+    static constexpr const char* kABTreeType = "ABCompare";
+    juce::CriticalSection abLock;
     bool currentIsA = true;
     juce::ValueTree stateA;
     juce::ValueTree stateB;
