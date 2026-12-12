@@ -390,7 +390,12 @@ public:
             const auto t0 = juce::Time::getMillisecondCounterHiRes();
             auto out = runEngine (p, in, 512);
             const auto ms = juce::Time::getMillisecondCounterHiRes() - t0;
-            logMessage (juce::String (1 << os) + "x: " + juce::String (ms / 100.0, 2) + " % of one core (realtime)");
+            CompressorEngine e;
+            e.prepare (kSR, 512, 2);
+            auto q = neutralParams(); q.oversample = os;
+            e.updateParameters (q);
+            logMessage (juce::String (1 << os) + "x: " + juce::String (ms / 100.0, 2) + " % of one core (realtime), filter latency "
+                        + juce::String (e.getLatencySamples()) + " samples");
             expect (allFinite (out));
         }
     }

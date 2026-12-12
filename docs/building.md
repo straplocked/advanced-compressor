@@ -35,6 +35,24 @@ cmake --build build
 | `AAX_SDK_PATH` | (unset) | Path to AAX SDK for Pro Tools format |
 | `CLAP_JUCE_EXTENSIONS_DIR` | `libs/clap-juce-extensions` | Path to CLAP extensions |
 
+### Running the tests
+
+```bash
+cmake -B build -DADVANCED_COMPRESSOR_BUILD_TESTS=ON
+cmake --build build --target AdvancedCompressorTests
+./build/tests/AdvancedCompressorTests                          # unit tests (exit code 1 on failure)
+./build/tests/AdvancedCompressorTests AdvancedCompressorBench  # optional CPU benchmark
+```
+
+Tests are JUCE `UnitTest`s in `tests/` that link the plugin's shared-code library.
+
+### Validating with pluginval (Linux, headless)
+
+```bash
+xvfb-run -a pluginval --strictness-level 10 --validate-in-process \
+  "build/AdvancedCompressor_artefacts/Release/VST3/Advanced Compressor.vst3"
+```
+
 ### Plugin Formats
 
 Formats are selected automatically based on platform and available SDKs:

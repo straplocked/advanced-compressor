@@ -15,15 +15,17 @@ Complete listing of all source files with descriptions.
 |------|-------------|
 | `CompressorEngine.h/cpp` | Top-level DSP chain. Orchestrates input gain/pan, sidechain routing, M/S encoding, per-sample compression with stereo linking, lookahead delay, auto gain, dry/wet mix, output gain/pan, and metering. |
 | `CompressorCore.h/cpp` | Per-channel compressor combining LevelDetector, GainComputer, and EnvelopeFollower. Supports feedback topology for Classic and Bus styles. |
-| `LevelDetector.h/cpp` | Audio level detection. Peak tracking with slow decay, one-pole RMS smoothing, and combined peak+RMS mode. Output in dBFS. |
+| `LevelDetector.h/cpp` | Audio level detection. Instantaneous peak, one-pole RMS smoothing, and combined peak+RMS mode. Output in dBFS. |
 | `GainComputer.h/cpp` | Static transfer characteristic. Computes gain reduction from input level using soft-knee with threshold, ratio, knee width, and range parameters. |
 | `EnvelopeFollower.h/cpp` | Ballistics shaping for gain reduction. One-pole attack/release with hold, opto two-stage release (LDR model), and program-dependent release. Scales user timing values per `StyleBehavior`. |
 | `CompressorStyle.h` | Defines 14 compression styles as enum + `StyleBehavior` struct. Each style specifies detection mode, topology, timing scales, knee offset, and ratio scale. |
 | `SidechainEQ.h/cpp` | 6-band sidechain EQ: low cut, low shelf, 2 bell bands, high shelf, high cut with variable slopes. Uses SVFFilter. |
 | `SVFFilter.h/cpp` | Cytomic Topology-Preserving Transform State Variable Filter. Copied from Advanced EQ. Supports all filter types, unconditionally stable, zipper-free. |
 | `MidSideProcessor.h` | Inline M/S encode/decode. `Mid=(L+R)/2`, `Side=(L-R)/2`, perfect reconstruction. |
-| `Oversampler.h/cpp` | Wrapper around `juce::dsp::Oversampling<float>`. Supports 1x/2x/4x with half-band polyphase IIR filters. Reports latency. |
-| `AutoGainComputer.h/cpp` | Auto makeup gain. Tracks 500ms smoothed average of gain reduction, compensates ~50% as positive gain. |
+| `Oversampler.h/cpp` | Wrapper around `juce::dsp::Oversampling<float>`. 1x-32x, all factors pre-built in `prepare()`, linear-phase FIR half-bands with integer latency. |
+| `DelayLine.h` | Allocation-free multi-channel integer delay used for the latency-aligned dry, delta and bypass paths. |
+| `StaticCurve.h` | Single source of truth for a style's effective ratio/knee and static curve (engine + knee display). |
+| `AutoGainComputer.h` | Static auto makeup gain: half of the curve's gain reduction at 0 dBFS, capped at 24 dB. |
 | `FilterTypes.h` | Minimal `FilterType` enum (Bell, LowShelf, HighShelf, HighPass, LowPass, Notch, BandPass, TiltShelf, FlatTilt) used by SVFFilter. |
 
 ## Analyzer (`source/analyzer/`)

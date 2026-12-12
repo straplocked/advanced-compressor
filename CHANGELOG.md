@@ -6,7 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+- Oversampling is now actually applied (it only added reported latency before) and never allocates on the audio thread
+- Dry/wet mix and Delta are latency-aligned with lookahead/oversampling (no comb filtering)
+- Host bypass is latency-compensated; latency is reported from `prepareToPlay`
+- Blocks larger than the prepared size no longer corrupt memory
+- Bright character mode no longer explodes at high drive
+- Peak-detecting styles now release at the set release time (hidden ~38 dB/s detector decay removed)
+- Style ratio scaling can no longer turn a low ratio into expansion
+- Knee display draws the style's real curve (knee offset, ratio scale, range, Vari-Mu)
+- Undo steps back one gesture instead of reverting everything since load
+- Gain, pan, wet and mix changes are smoothed; pan no longer jumps -3 dB off centre
+- MIDI learn no longer locks or allocates on the audio thread
+- GR meter shows the block's deepest gain change
+
 ### Changed
+- Auto Gain is now static (curve-derived, Pro-C style) instead of a slow GR follower
+- Input/Output Pan use a balance law (unity at centre)
+- Added a headless unit-test target (`-DADVANCED_COMPRESSOR_BUILD_TESTS=ON`)
 - Open source release under GPL-3.0-or-later
 
 ## [0.1.0] - 2026-02-11

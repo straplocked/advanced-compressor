@@ -3,43 +3,39 @@
 ## Signal Flow
 
 ```
-Input Buffer (stereo)
+Input Buffer (mono or stereo; blocks longer than the prepared size are split)
   │
-  ├── Input Gain (dB to linear)
-  ├── Input Pan (constant-power)
+  ├── Input Gain + Input Pan (balance law, unity at centre; both smoothed 20 ms)
   │
   ├── Measure input levels → LevelMeterData
-  ├── Save dry copy for mix
+  ├── Dry copy → DelayLine (delayed by the full plugin latency)
   │
-  ├── M/S Encode (if Mid or Side mode)
+  ├── M/S Encode (if a Mid/Side mode is active)
+  ├── Upsample main (and external sidechain) by the oversampling factor
   │
-  │   For each sample:
-  │   ├── Select sidechain source (internal or external)
-  │   ├── SidechainEQ (LC + Band + HC)
-  │   ├── CompressorCore L: detect → compute GR → envelope
-  │   ├── CompressorCore R: detect → compute GR → envelope
-  │   ├── Stereo Link: interpolate between per-channel and linked GR
-  │   ├── M/S mode: zero out the non-target channel's GR
+  │   For each oversampled sample:
+  │   ├── Select sidechain source (internal / external / MIDI trigger / host sync)
+  │   ├── SidechainEQ (LC + LS + 2 bells + HS + HC)
+  │   ├── CompressorCore L/R: detect → compute GR → envelope
+  │   ├── Stereo Link (skipped in Mid-only / Side-only)
+  │   ├── M/S routing of the gain change
   │   ├── Lookahead delay (if enabled)
-  │   └── Apply gain reduction
+  │   └── Apply gain change
   │
-  ├── M/S Decode (if Mid or Side mode)
+  ├── M/S Decode
+  ├── Character saturation (still oversampled)
+  ├── Downsample
   │
-  ├── Push GR to meter data
-  │
-  ├── Wet Gain
-  ├── Auto Gain (if enabled)
-  ├── Dry/Wet Mix (0-200%)
-  │
-  ├── SC Audition (replace output with SC signal if enabled)
-  │
-  ├── Output Gain
-  ├── Output Pan
-  │
+  ├── Push block-peak GR to meter data
+  ├── Wet Gain × static Auto Gain, Dry/Wet Mix (0-200%) — smoothed
+  ├── Delta (latency-aligned dry − wet), SC Audition
+  ├── Output Gain + Output Pan (smoothed)
   ├── Measure output levels → LevelMeterData
   │
   └── Output Buffer
 ```
+
+Host bypass (`processBlockBypassed`) outputs the input delayed by the reported latency.
 
 ## CompressorCore
 
@@ -49,7 +45,7 @@ Each stereo channel has its own `CompressorCore` instance containing three stage
 
 Converts audio samples to dB level using peak, RMS, or combined detection.
 
-- **Peak**: Tracks absolute sample values with slow decay (0.9999 coefficient per sample)
+- **Peak**: Instantaneous absolute sample value; all ballistics are in the envelope follower
 - **RMS**: One-pole IIR smoothing of squared samples, configurable window via `CompressorMath::timeToCoeff()`
 - **Combined**: Returns the maximum of peak and RMS values (used by Vocal style)
 
@@ -155,14 +151,20 @@ M/S decoding: `L = Mid + Side`, `R = Mid - Side`
 
 ## Lookahead
 
-Circular delay line up to 20 ms. The sidechain detector sees the signal before the delay, allowing gain reduction to be applied before transients arrive. Reported as plugin latency for DAW compensation.
+Circular delay line up to 20 ms, running at the oversampled rate. The sidechain detector sees the signal before the delay, allowing gain reduction to be applied before transients arrive. Reported as plugin latency for DAW compensation (also from `prepareToPlay`), and the dry/delta/bypass paths are delayed by the same amount.
+
+## Static curve
+
+`StaticCurve.h` is the single source of truth for a style's effective ratio (clamped at 1:1) and knee, used by both the engine and the knee display. Unit tests check that the steady-state gain of every feed-forward style matches it within 0.05 dB.
 
 ## Auto Gain
 
-Tracks a smoothed average of the gain reduction (500 ms one-pole) and compensates approximately 50% of the average GR as makeup gain:
+Static, curve-derived makeup (as in FabFilter Pro-C): half of the gain reduction the
+current curve (incl. the style's knee offset and ratio scale) applies to a 0 dBFS signal,
+capped at 24 dB. It does not follow the programme, so it never undoes the compression.
 
 ```
-autoGainDB = -smoothedGR * 0.5
+autoGainDB = clamp (-0.5 * staticGR (0 dBFS), 0, 24)   // 0 for Upward
 ```
 
 ## Dry/Wet Mix
@@ -177,18 +179,23 @@ At 100% = fully wet (standard). At 50% = NY-style parallel compression. At 200% 
 
 ## Oversampling
 
-Wraps `juce::dsp::Oversampling<float>` with half-band polyphase IIR filters:
+All factors are built in `prepare()` (switching never allocates on the audio thread) using
+`juce::dsp::Oversampling<float>` linear-phase FIR equiripple half-bands with integer latency,
+so the wet path stays phase-aligned with the delayed dry path. Detection, sidechain EQ,
+envelope, gain, lookahead and character saturation all run at the oversampled rate; an
+external sidechain is upsampled through an identical filter chain.
 
-| Setting | Factor | Latency |
-|---------|--------|---------|
-| 1x | 1 | 0 samples |
-| 2x | 2 | ~8 samples |
-| 4x | 4 | ~24 samples |
-| 8x | 8 | ~56 samples |
-| 16x | 16 | ~120 samples |
-| 32x | 32 | ~248 samples |
+| Setting | Filter latency @ 48 kHz | CPU (10 s stereo, Clean + Tube, one core) |
+|---------|------------------------|-------------------------------------------|
+| 1x | 0 samples | ~2 % |
+| 2x | 49 samples | ~3 % |
+| 4x | 61 samples | ~4 % |
+| 8x | 65 samples | ~6 % |
+| 16x | 67 samples | ~10 % |
+| 32x | 68 samples | ~16 % |
 
-Latency is reported to the host alongside lookahead latency.
+Total reported latency = lookahead samples + filter latency. Measure with
+`./AdvancedCompressorTests AdvancedCompressorBench`.
 
 ## Key Math Functions
 
