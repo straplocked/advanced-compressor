@@ -30,6 +30,10 @@ public:
 
     void setSmoothing (float s) { smoothingCoeff = juce::jlimit (0.0f, 0.99f, s); }
 
+    /** Smoothed log-spaced magnitudes in dB (one per display point). */
+    const std::vector<float>& getSmoothedMagnitudes() const { return smoothedMagnitudes; }
+    int getNumPoints() const { return numPoints; }
+
 private:
     float spectrumDBtoY (float dB, float height) const;
 

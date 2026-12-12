@@ -58,8 +58,8 @@ void GRHistoryGraph::paint (juce::Graphics& g)
     g.setColour (ColourPalette::curveArea().withAlpha (0.5f));
     g.fillRoundedRectangle (bounds, 2.0f);
 
-    // Grid lines (every 10 dB)
-    g.setColour (ColourPalette::gridLine());
+    // Grid lines (every 10 dB), faint so they don't notch the knee curve above
+    g.setColour (ColourPalette::gridLine().withMultipliedAlpha (0.4f));
     for (float db = 10.0f; db < grRangeDB; db += 10.0f)
     {
         float y = bounds.getY() + grToY (-db, h);
@@ -67,7 +67,7 @@ void GRHistoryGraph::paint (juce::Graphics& g)
     }
 
     // 0 dB line at top
-    g.setColour (ColourPalette::gridLineStrong());
+    g.setColour (ColourPalette::gridLineStrong().withMultipliedAlpha (0.6f));
     g.drawHorizontalLine ((int) bounds.getY(), bounds.getX(), bounds.getRight());
 
     int capacity = historyL.getCapacity();
