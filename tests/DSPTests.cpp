@@ -160,7 +160,7 @@ public:
             p.mix = 50.0f;
             juce::AudioBuffer<float> in (2, 24000);
             int ph = 0;
-            fillSine (in, 5000.0, kSR, 0.5f, ph);
+            fillSine (in, 1234.0, kSR, 0.5f, ph);   // not a multiple of the lookahead period
             auto out = runEngine (p, in, 480);
             const float inDB = rmsDB (in, 0, 12000, 12000);
             const float outDB = rmsDB (out, 0, 12000, 12000);

@@ -119,6 +119,25 @@ public:
             p.releaseResources();
         }
 
+        beginTest ("MIDI learn: learn, apply CC, persist through state");
+        {
+            AdvancedCompressorProcessor p;
+            auto& learn = p.getMIDILearnManager();
+            learn.startLearning (ParamIDs::kThreshold);
+            juce::MidiBuffer midi;
+            midi.addEvent (juce::MidiMessage::controllerEvent (1, 74, 0), 0);
+            learn.processMidi (midi);
+            expect (! learn.isLearning());
+            expectEquals (learn.getParamForCC (74), juce::String (ParamIDs::kThreshold));
+            expectWithinAbsoluteError (p.getAPVTS().getRawParameterValue (ParamIDs::kThreshold)->load(), -60.0f, 0.01f);
+
+            juce::MemoryBlock state;
+            p.getStateInformation (state);
+            AdvancedCompressorProcessor q;
+            q.setStateInformation (state.getData(), (int) state.getSize());
+            expectEquals (q.getMIDILearnManager().getParamForCC (74), juce::String (ParamIDs::kThreshold));
+        }
+
         beginTest ("A/B toggle swaps and restores");
         {
             AdvancedCompressorProcessor p;

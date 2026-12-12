@@ -12,115 +12,101 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <array>
 #include <map>
 #include <atomic>
 
 // Maps MIDI CC numbers to APVTS parameters.
-// Thread-safe: processBlock() runs on audio thread, learn mode is toggled from UI thread.
-// Mappings are stored as ValueTree children for state persistence.
-
+// Real-time safe: the audio thread only reads/writes a fixed table of atomic
+// parameter pointers (no locks, no String copies, no allocation). The table
+// is also the source of truth for persistence.
 class MIDILearnManager
 {
 public:
-    MIDILearnManager (juce::AudioProcessorValueTreeState& apvts)
-        : apvts (apvts)
+    static constexpr int kNumCCs = 128;
+
+    MIDILearnManager (juce::AudioProcessorValueTreeState& apvtsToUse)
+        : apvts (apvtsToUse)
     {
+        for (auto& slot : ccTable)
+            slot.store (nullptr);
     }
 
     // -- Learn mode (called from UI thread) --
 
-    bool isLearning() const { return learning.load(); }
+    bool isLearning() const { return learningParam.load() != nullptr; }
 
     void startLearning (const juce::String& parameterID)
     {
-        learningParamID = parameterID;
-        learning.store (true);
+        learningParam.store (apvts.getParameter (parameterID));
     }
 
-    void stopLearning()
+    void stopLearning() { learningParam.store (nullptr); }
+
+    juce::String getLearningParamID() const
     {
-        learning.store (false);
-        learningParamID.clear();
+        if (auto* p = learningParam.load())
+            return p->getParameterID();
+        return {};
     }
-
-    juce::String getLearningParamID() const { return learningParamID; }
 
     // -- Mapping management (called from UI thread) --
 
     void assignCC (int ccNumber, const juce::String& parameterID)
     {
-        juce::ScopedLock sl (mappingLock);
-        ccToParam[ccNumber] = parameterID;
+        if (isValidCC (ccNumber))
+            ccTable[(size_t) ccNumber].store (apvts.getParameter (parameterID));
     }
 
     void removeCC (int ccNumber)
     {
-        juce::ScopedLock sl (mappingLock);
-        ccToParam.erase (ccNumber);
+        if (isValidCC (ccNumber))
+            ccTable[(size_t) ccNumber].store (nullptr);
     }
 
     void clearAll()
     {
-        juce::ScopedLock sl (mappingLock);
-        ccToParam.clear();
+        for (auto& slot : ccTable)
+            slot.store (nullptr);
     }
 
     juce::String getParamForCC (int ccNumber) const
     {
-        juce::ScopedLock sl (mappingLock);
-        auto it = ccToParam.find (ccNumber);
-        if (it != ccToParam.end())
-            return it->second;
+        if (isValidCC (ccNumber))
+            if (auto* p = ccTable[(size_t) ccNumber].load())
+                return p->getParameterID();
         return {};
     }
 
     std::map<int, juce::String> getAllMappings() const
     {
-        juce::ScopedLock sl (mappingLock);
-        return ccToParam;
+        std::map<int, juce::String> result;
+        for (int cc = 0; cc < kNumCCs; ++cc)
+            if (auto* p = ccTable[(size_t) cc].load())
+                result[cc] = p->getParameterID();
+        return result;
     }
 
     // -- Audio thread processing --
 
-    void processMidi (juce::MidiBuffer& midiMessages)
+    void processMidi (const juce::MidiBuffer& midiMessages)
     {
         for (const auto metadata : midiMessages)
         {
-            auto msg = metadata.getMessage();
+            const auto msg = metadata.getMessage();
+            if (! msg.isController())
+                continue;
 
-            if (msg.isController())
-            {
-                int cc = msg.getControllerNumber();
-                int value = msg.getControllerValue();
+            const int cc = msg.getControllerNumber();
+            if (! isValidCC (cc))
+                continue;
 
-                // Learn mode: assign this CC to the learning parameter
-                if (learning.load())
-                {
-                    // This crosses threads but is acceptable for learn mode
-                    // (single assignment, rare event)
-                    juce::ScopedLock sl (mappingLock);
-                    ccToParam[cc] = learningParamID;
-                    learning.store (false);
-                }
+            // Learn mode: assign this CC to the learning parameter (one-shot)
+            if (auto* toLearn = learningParam.exchange (nullptr))
+                ccTable[(size_t) cc].store (toLearn);
 
-                // Apply mapping
-                juce::String paramID;
-                {
-                    juce::ScopedLock sl (mappingLock);
-                    auto it = ccToParam.find (cc);
-                    if (it != ccToParam.end())
-                        paramID = it->second;
-                }
-
-                if (paramID.isNotEmpty())
-                {
-                    if (auto* param = apvts.getParameter (paramID))
-                    {
-                        float normalized = (float) value / 127.0f;
-                        param->setValueNotifyingHost (normalized);
-                    }
-                }
-            }
+            if (auto* param = ccTable[(size_t) cc].load())
+                param->setValueNotifyingHost ((float) msg.getControllerValue() / 127.0f);
         }
     }
 
@@ -128,15 +114,13 @@ public:
 
     void saveToState (juce::ValueTree& parentState) const
     {
-        // Remove old mapping children
         auto existing = parentState.getChildWithName ("MIDILearnMappings");
         if (existing.isValid())
             parentState.removeChild (existing, nullptr);
 
         juce::ValueTree mappingTree ("MIDILearnMappings");
 
-        juce::ScopedLock sl (mappingLock);
-        for (auto& [cc, paramID] : ccToParam)
+        for (auto& [cc, paramID] : getAllMappings())
         {
             juce::ValueTree entry ("Mapping");
             entry.setProperty ("cc", cc, nullptr);
@@ -150,28 +134,26 @@ public:
     void loadFromState (const juce::ValueTree& parentState)
     {
         auto mappingTree = parentState.getChildWithName ("MIDILearnMappings");
-        if (!mappingTree.isValid())
+        if (! mappingTree.isValid())
             return;
 
-        juce::ScopedLock sl (mappingLock);
-        ccToParam.clear();
+        clearAll();
 
         for (int i = 0; i < mappingTree.getNumChildren(); ++i)
         {
             auto entry = mappingTree.getChild (i);
             int cc = entry.getProperty ("cc", -1);
             juce::String paramID = entry.getProperty ("param", "").toString();
-            if (cc >= 0 && cc <= 127 && paramID.isNotEmpty())
-                ccToParam[cc] = paramID;
+            if (isValidCC (cc) && paramID.isNotEmpty())
+                assignCC (cc, paramID);
         }
     }
 
 private:
+    static bool isValidCC (int cc) { return cc >= 0 && cc < kNumCCs; }
+
     juce::AudioProcessorValueTreeState& apvts;
 
-    mutable juce::CriticalSection mappingLock;
-    std::map<int, juce::String> ccToParam;
-
-    std::atomic<bool> learning { false };
-    juce::String learningParamID;
+    std::array<std::atomic<juce::RangedAudioParameter*>, kNumCCs> ccTable;
+    std::atomic<juce::RangedAudioParameter*> learningParam { nullptr };
 };
