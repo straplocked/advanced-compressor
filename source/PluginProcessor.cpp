@@ -35,7 +35,16 @@ const juce::String AdvancedCompressorProcessor::getName() const
 
 void AdvancedCompressorProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    compressorEngine.prepare (sampleRate, samplesPerBlock, getTotalNumOutputChannels());
+    const int numChannels = juce::jlimit (1, 2, getMainBusNumOutputChannels());
+
+    compressorEngine.updateParameters (paramAttachment.getCurrentParameters());
+    compressorEngine.prepare (sampleRate, samplesPerBlock, numChannels);
+
+    bypassDelay.prepare (numChannels, compressorEngine.getMaxLatencySamples());
+
+    // Report latency before the first block so the host can compensate.
+    setLatencySamples (compressorEngine.getLatencySamples());
+
     fftProcessorPre.prepare (sampleRate, samplesPerBlock);
     fftProcessorPost.prepare (sampleRate, samplesPerBlock);
 }
@@ -113,6 +122,9 @@ void AdvancedCompressorProcessor::processBlock (juce::AudioBuffer<float>& buffer
     // Process MIDI learn CC mappings
     midiLearnManager.processMidi (midiMessages);
 
+    // Keep the bypass delay primed with the unprocessed input
+    bypassDelay.push (mainBuffer);
+
     // Process compression
     compressorEngine.process (mainBuffer, sidechainBuffer, midiMessages, getPlayHead());
 
@@ -122,6 +134,19 @@ void AdvancedCompressorProcessor::processBlock (juce::AudioBuffer<float>& buffer
 
     // Report latency
     setLatencySamples (compressorEngine.getLatencySamples());
+}
+
+void AdvancedCompressorProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer,
+                                                          juce::MidiBuffer&)
+{
+    juce::ScopedNoDenormals noDenormals;
+
+    // Output = input delayed by the reported latency (sidechain channels ignored)
+    auto mainBuffer = getBusBuffer (buffer, true, 0);
+    bypassDelay.process (mainBuffer, getLatencySamples());
+
+    for (auto i = getMainBusNumInputChannels(); i < getTotalNumOutputChannels(); ++i)
+        buffer.clear (i, 0, buffer.getNumSamples());
 }
 
 juce::AudioProcessorEditor* AdvancedCompressorProcessor::createEditor()

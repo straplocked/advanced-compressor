@@ -30,6 +30,7 @@ public:
     void releaseResources() override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -71,6 +72,10 @@ private:
     CompressorEngine compressorEngine;
     CompressorParameterAttachment paramAttachment;
     MIDILearnManager midiLearnManager;
+
+    // Keeps the host-bypass path delayed by the reported latency so toggling
+    // bypass never shifts the track in time.
+    DelayLine bypassDelay;
 
     FFTProcessor fftProcessorPre;
     FFTProcessor fftProcessorPost;
