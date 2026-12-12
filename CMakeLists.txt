@@ -121,7 +121,7 @@ target_compile_definitions(AdvancedCompressor
 
 # --- Fast math for DSP performance ---
 if(NOT MSVC)
-    target_compile_options(AdvancedCompressor PRIVATE -ffast-math)
+    target_compile_options(AdvancedCompressor PRIVATE -ffast-math -fno-finite-math-only)
 else()
     target_compile_options(AdvancedCompressor PRIVATE /fp:fast)
 endif()

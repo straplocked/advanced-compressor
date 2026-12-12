@@ -20,6 +20,7 @@ AdvancedCompressorEditor::AdvancedCompressorEditor (AdvancedCompressorProcessor&
       controlStrip (p),
       presetBrowser (p.getPresetManager())
 {
+    p.editorOpened();
     setLookAndFeel (&lookAndFeel);
 
     addAndMakeVisible (headerToolbar);
@@ -41,6 +42,7 @@ AdvancedCompressorEditor::AdvancedCompressorEditor (AdvancedCompressorProcessor&
 
 AdvancedCompressorEditor::~AdvancedCompressorEditor()
 {
+    static_cast<AdvancedCompressorProcessor&> (processor).editorClosed();
     setLookAndFeel (nullptr);
 }
 
