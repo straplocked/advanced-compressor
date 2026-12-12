@@ -155,7 +155,14 @@ Circular delay line up to 20 ms, running at the oversampled rate. The sidechain 
 
 ## Static curve
 
-`StaticCurve.h` is the single source of truth for a style's effective ratio (clamped at 1:1) and knee, used by both the engine and the knee display. Unit tests check that the steady-state gain of every feed-forward style matches it within 0.05 dB.
+`StaticCurve.h` is the single source of truth for a style's effective ratio (clamped at 1:1) and knee, used by both the engine and the knee display. For the feedback styles (Classic, Bus, Vari-Mu) the displayed curve is the solved
+steady state of `out = in + g(out)`; unit tests check that the steady-state gain of every
+style matches it within 0.05 dB.
+
+Note: with the detector on the output, the effective ratio of a feedback style is
+`1 / (2 - 1/R)` in slope terms, i.e. at most 2:1 even at Ratio = 100:1. This is classic
+feedback behaviour, but it differs from Pro-C, whose feedback-flavoured styles still reach
+the dialled ratio. See the overnight report for the decision this needs.
 
 ## Auto Gain
 

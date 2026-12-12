@@ -52,6 +52,25 @@ namespace StaticCurve
         }
 
         gc.setUpwardMode (behavior.upward);
+
+        if (behavior.feedback && ! behavior.upward)
+        {
+            // Feedback topology: the detector sees the output, so the steady
+            // state satisfies out = in + g(out). Solve by bisection
+            // (out - g(out) is monotonic). Note the effective ratio of this
+            // topology is at most 2:1 -- see docs/dsp.md.
+            float lo = inputDB - range - 1.0f, hi = inputDB;
+            for (int i = 0; i < 40; ++i)
+            {
+                const float mid = 0.5f * (lo + hi);
+                if (mid - gc.computeGainReduction (mid) > inputDB)
+                    hi = mid;
+                else
+                    lo = mid;
+            }
+            return 0.5f * (lo + hi) - inputDB;
+        }
+
         return gc.computeGainReduction (inputDB);
     }
 }

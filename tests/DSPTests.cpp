@@ -95,12 +95,9 @@ public:
             expectWithinAbsoluteError (juce::Decibels::gainToDecibels (peak), -15.0f, 1.0f);
         }
 
-        beginTest ("Steady-state GR equals the displayed static curve for every feed-forward style");
+        beginTest ("Steady-state GR equals the displayed static curve for every style (incl. feedback)");
         for (int style = 0; style < 14; ++style)
         {
-            const auto behavior = getStyleBehavior (static_cast<CompressorStyle> (style));
-            if (behavior.feedback)
-                continue;   // feedback topologies settle below the feed-forward curve by design
             for (float levelDB : { -40.0f, -26.0f, -20.0f, -6.0f })
             {
                 auto p = neutralParams();
