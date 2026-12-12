@@ -15,6 +15,7 @@
 #include "../utils/CompressorMath.h"
 #include <cmath>
 #include <algorithm>
+#include <array>
 
 class EnvelopeFollower
 {
@@ -39,8 +40,9 @@ private:
 
     double currentSampleRate = 44100.0;
     CompressorStyle currentStyle = CompressorStyle::Clean;
-    StyleBehavior behavior {};
+    StyleBehavior behavior = getStyleBehavior (CompressorStyle::Clean);
 
+    bool coefficientsValid = false;
     float userAttackMs = 10.0f;
     float userReleaseMs = 100.0f;
     float userHoldMs = 0.0f;
@@ -58,6 +60,11 @@ private:
 
     // Program-dependent release state
     float prevTargetGR = 0.0f;
+
+    // Program-dependent release: coefficient per dB of GR depth (0..kProgDepTableMaxDB),
+    // precomputed so the audio loop does no exp() per sample.
+    static constexpr int kProgDepTableMaxDB = 64;
+    std::array<float, kProgDepTableMaxDB + 1> progDepReleaseCoeffs {};
 
     // Op-El gain-dependent attack state
     float opElSlowAttack = 0.0f;

@@ -45,8 +45,10 @@ float LevelDetector::processSample (float input)
 
     if (peak && !rms)
     {
-        // Pure peak detection
-        peakLevel = std::max (absSample, peakLevel * 0.9999f);
+        // Pure peak detection: instantaneous |x|. Ballistics belong to the
+        // envelope follower; the old fixed 0.9999/sample decay (~38 dB/s at
+        // 44.1 kHz, sample-rate dependent) overrode short release settings.
+        peakLevel = absSample;
         level = peakLevel;
     }
     else if (rms && !peak)
@@ -59,7 +61,7 @@ float LevelDetector::processSample (float input)
     else
     {
         // Combined peak+RMS (take max)
-        peakLevel = std::max (absSample, peakLevel * 0.9999f);
+        peakLevel = absSample;
         float sq = input * input;
         rmsSquared = rmsCoeff * rmsSquared + (1.0f - rmsCoeff) * sq;
         float rmsLevel = std::sqrt (rmsSquared);

@@ -14,6 +14,7 @@
 void EnvelopeFollower::prepare (double sampleRate)
 {
     currentSampleRate = sampleRate;
+    coefficientsValid = false;
     reset();
     updateCoefficients();
 }
@@ -23,12 +24,13 @@ void EnvelopeFollower::reset()
     currentGR = 0.0f;
     holdCounter = 0;
     prevTargetGR = 0.0f;
-    optoRelease1 = 0.0f;
-    optoRelease2 = 0.0f;
+    // Coefficients (incl. the opto release pair) are not state: keep them.
 }
 
 void EnvelopeFollower::setStyle (CompressorStyle style)
 {
+    if (style == currentStyle && coefficientsValid)
+        return;
     currentStyle = style;
     behavior = getStyleBehavior (style);
     updateCoefficients();
@@ -36,24 +38,31 @@ void EnvelopeFollower::setStyle (CompressorStyle style)
 
 void EnvelopeFollower::setAttack (float attackMs)
 {
+    if (userAttackMs == attackMs)
+        return;
     userAttackMs = attackMs;
     updateCoefficients();
 }
 
 void EnvelopeFollower::setRelease (float releaseMs)
 {
+    if (userReleaseMs == releaseMs)
+        return;
     userReleaseMs = releaseMs;
     updateCoefficients();
 }
 
 void EnvelopeFollower::setHold (float holdMs)
 {
+    if (userHoldMs == holdMs)
+        return;
     userHoldMs = holdMs;
     updateCoefficients();
 }
 
 void EnvelopeFollower::updateCoefficients()
 {
+    coefficientsValid = true;
     float effectiveAttack = userAttackMs * behavior.attackScale;
     float effectiveRelease = userReleaseMs * behavior.releaseScale;
     float effectiveHold = userHoldMs * behavior.holdScale;
@@ -61,6 +70,15 @@ void EnvelopeFollower::updateCoefficients()
     attackCoeff = CompressorMath::timeToCoeff (effectiveAttack, currentSampleRate);
     releaseCoeff = CompressorMath::timeToCoeff (effectiveRelease, currentSampleRate);
     holdSamples = CompressorMath::msToSamples (effectiveHold, currentSampleRate);
+
+    // Program-dependent release: release time shrinks with GR depth
+    // (T / (1 + 0.05 * depth)), tabulated per dB.
+    if (behavior.programDepRelease)
+    {
+        for (int db = 0; db <= kProgDepTableMaxDB; ++db)
+            progDepReleaseCoeffs[(size_t) db] = CompressorMath::timeToCoeff (effectiveRelease / (1.0f + (float) db * 0.05f),
+                                                                             currentSampleRate);
+    }
 
     // Opto two-stage release coefficients
     if (currentStyle == CompressorStyle::Opto)
@@ -121,10 +139,11 @@ float EnvelopeFollower::processSample (float targetGR)
             else if (behavior.programDepRelease)
             {
                 // Program-dependent: faster release for transients, slower for sustained
-                float grDepth = std::abs (currentGR);
-                float releaseSpeed = 1.0f + grDepth * 0.05f;
-                float adaptedRelease = userReleaseMs * behavior.releaseScale / releaseSpeed;
-                float adaptedCoeff = CompressorMath::timeToCoeff (adaptedRelease, currentSampleRate);
+                float grDepth = std::min (std::abs (currentGR), (float) kProgDepTableMaxDB);
+                int idx = std::min ((int) grDepth, kProgDepTableMaxDB - 1);
+                float frac = grDepth - (float) idx;
+                float adaptedCoeff = progDepReleaseCoeffs[(size_t) idx]
+                                   + frac * (progDepReleaseCoeffs[(size_t) idx + 1] - progDepReleaseCoeffs[(size_t) idx]);
                 currentGR = adaptedCoeff * currentGR + (1.0f - adaptedCoeff) * targetGR;
             }
             else
