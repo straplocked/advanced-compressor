@@ -8,6 +8,7 @@
 // The engine fades the output out, switches at silence, waits until the new
 // path is primed, and fades back in.
 
+#include <algorithm>
 #include <juce_core/juce_core.h>
 #include "TestHelpers.h"
 #include "dsp/CompressorEngine.h"
@@ -25,7 +26,7 @@ namespace
     float maxStep (const std::vector<float>& y, size_t start, size_t end)
     {
         float m = 0.0f;
-        for (size_t i = juce::jmax<size_t> (start, 1); i < end && i < y.size(); ++i)
+        for (size_t i = std::max<size_t> (start, 1); i < end && i < y.size(); ++i)
             m = juce::jmax (m, std::abs (y[i] - y[i - 1]));
         return m;
     }
