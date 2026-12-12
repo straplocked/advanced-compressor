@@ -138,6 +138,23 @@ public:
             expectEquals (q.getMIDILearnManager().getParamForCC (74), juce::String (ParamIDs::kThreshold));
         }
 
+        beginTest ("Undo reverts one edit gesture at a time");
+        {
+            AdvancedCompressorProcessor p;
+            auto* thr = p.getAPVTS().getParameter (ParamIDs::kThreshold);
+            auto gesture = [&] (float plain)
+            {
+                thr->beginChangeGesture();
+                thr->setValueNotifyingHost (thr->convertTo0to1 (plain));
+                thr->endChangeGesture();
+                p.getAPVTS().copyState();   // flushes parameter values into the ValueTree
+            };
+            gesture (-30.0f);
+            gesture (-45.0f);
+            p.getUndoManager().undo();
+            expectWithinAbsoluteError (p.getAPVTS().getRawParameterValue (ParamIDs::kThreshold)->load(), -30.0f, 0.05f);
+        }
+
         beginTest ("A/B toggle swaps and restores");
         {
             AdvancedCompressorProcessor p;

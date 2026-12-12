@@ -24,9 +24,13 @@ AdvancedCompressorProcessor::AdvancedCompressorProcessor()
       midiLearnManager (apvts)
 {
     paramAttachment.init (apvts);
+    addListener (&undoGestureListener);
 }
 
-AdvancedCompressorProcessor::~AdvancedCompressorProcessor() = default;
+AdvancedCompressorProcessor::~AdvancedCompressorProcessor()
+{
+    removeListener (&undoGestureListener);
+}
 
 const juce::String AdvancedCompressorProcessor::getName() const
 {

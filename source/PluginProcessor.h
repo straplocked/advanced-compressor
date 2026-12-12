@@ -80,6 +80,22 @@ private:
     FFTProcessor fftProcessorPre;
     FFTProcessor fftProcessorPost;
 
+    // Starts a new undo transaction for every UI edit gesture, so Undo steps
+    // back one knob move instead of reverting everything since load.
+    struct UndoGestureListener : juce::AudioProcessorListener
+    {
+        explicit UndoGestureListener (juce::UndoManager& um) : undo (um) {}
+        void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
+        void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int) override
+        {
+            if (juce::MessageManager::existsAndIsCurrentThread())
+                undo.beginNewTransaction();
+        }
+        juce::UndoManager& undo;
+    };
+    UndoGestureListener undoGestureListener { undoManager };
+
     // A/B state storage
     bool currentIsA = true;
     juce::ValueTree stateA;
