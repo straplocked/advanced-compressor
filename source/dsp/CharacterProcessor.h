@@ -75,15 +75,30 @@ public:
         return dcBlocked;
     }
 
+    // tanh via one expf: glibc's tanhf goes through expm1f and costs about
+    // 4x as much; this runs per sample at the oversampled rate. Absolute
+    // error vs std::tanh is below 1e-6 (tested), i.e. under -120 dBFS.
+    static float fastTanh (float x)
+    {
+        const float ax = std::abs (x);
+        if (ax < 0.004f)
+            return x * (1.0f - x * x * (1.0f / 3.0f));    // series; avoids 1 - 1 cancellation
+        if (ax > 9.0f)
+            return x > 0.0f ? 1.0f : -1.0f;                // tanh(9) = 1 - 3e-8
+        const float e = std::exp (-2.0f * ax);
+        const float t = (1.0f - e) / (1.0f + e);
+        return x > 0.0f ? t : -t;
+    }
+
 private:
     // Soft tube saturation (tanh-like, asymmetric)
     static float tubeWaveshaper (float x)
     {
         // Warm asymmetric saturation -- positive half clips softer
         if (x >= 0.0f)
-            return std::tanh (x * 0.8f) * 1.2f;
+            return fastTanh (x * 0.8f) * 1.2f;
         else
-            return std::tanh (x * 1.1f) * 0.9f;
+            return fastTanh (x * 1.1f) * 0.9f;
     }
 
     // Diode clipping (harder, more aggressive)

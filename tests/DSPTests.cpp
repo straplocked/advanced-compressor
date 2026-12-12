@@ -362,6 +362,28 @@ public:
     }
 };
 
+class FastTanhTests : public juce::UnitTest
+{
+public:
+    FastTanhTests() : juce::UnitTest ("Character fast tanh", "AdvancedCompressor") {}
+
+    void runTest() override
+    {
+        beginTest ("fastTanh matches std::tanh within 1e-6 over the full range");
+        double worst = 0.0;
+        for (int i = -2000000; i <= 2000000; ++i)
+        {
+            const float x = (float) i * 1.0e-5f;   // -20 .. 20, fine steps
+            worst = juce::jmax (worst, std::abs ((double) CharacterProcessor::fastTanh (x) - std::tanh ((double) x)));
+        }
+        for (float x : { 1.0e-30f, -1.0e-30f, 0.0f, 3.9e-3f, 4.1e-3f, 8.99f, 9.01f, 1.0e6f, -1.0e6f })
+            worst = juce::jmax (worst, std::abs ((double) CharacterProcessor::fastTanh (x) - std::tanh ((double) x)));
+        logMessage ("Worst abs error: " + juce::String (worst, 10));
+        expect (worst < 1.0e-6, "error " + juce::String (worst, 10));
+    }
+};
+
+static FastTanhTests fastTanhTests;
 static GainComputerTests gainComputerTests;
 static EngineDSPTests engineDSPTests;
 static CharacterTests characterTests;
