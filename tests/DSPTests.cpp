@@ -379,8 +379,12 @@ public:
         juce::AudioBuffer<float> in (2, 480000);
         int ph = 0;
         fillSine (in, 220.0, kSR, 0.7f, ph);
+        // AC_BENCH_OS=<index> limits the run to one factor (for profiling).
+        const auto only = juce::SystemStats::getEnvironmentVariable ("AC_BENCH_OS", {});
         for (int os = 0; os <= 5; ++os)
         {
+            if (only.isNotEmpty() && only.getIntValue() != os)
+                continue;
             auto p = neutralParams();
             p.threshold = -20.0f; p.ratio = 4.0f; p.lookaheadMs = 2.0f; p.charMode = 1; p.charDrive = 6.0f;
             p.oversample = os;

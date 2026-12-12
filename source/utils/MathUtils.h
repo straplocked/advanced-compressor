@@ -16,8 +16,11 @@
 
 namespace MathUtils
 {
-    inline float dbToGain (float dB) { return std::pow (10.0f, dB / 20.0f); }
-    inline float gainToDb (float gain) { return 20.0f * std::log10 (std::max (gain, 1e-10f)); }
+    // exp2/log2 instead of pow(10, x)/log10: same accuracy (float), but glibc's
+    // exp2f/log2f are table-based and several times cheaper than powf and the
+    // log10f compat wrapper. Both run per sample at the oversampled rate.
+    inline float dbToGain (float dB) { return std::exp2 (dB * 0.166096404744368f); }       // log2(10)/20
+    inline float gainToDb (float gain) { return 6.020599913279624f * std::log2 (std::max (gain, 1e-10f)); }   // 20*log10(2)
 
     inline float frequencyToNormalized (float freq)
     {

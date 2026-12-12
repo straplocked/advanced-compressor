@@ -447,6 +447,9 @@ void CompressorEngine::processChunk (juce::AudioBuffer<float>& buffer,
     juce::dsp::AudioBlock<float> hostBlock (buffer);
     auto osBlock = oversampler.upsample (hostBlock);
     const int factor = oversampler.getFactor();
+    // factor is a power of two: shift/mask instead of a per-sample integer division
+    const int factorShift = oversampler.getFactorIndex();
+    const int factorMask = factor - 1;
     const int osSamples = (int) osBlock.getNumSamples();
 
     const bool useExternalSC = cachedParams.scExternal && sidechainBuffer != nullptr
@@ -478,7 +481,7 @@ void CompressorEngine::processChunk (juce::AudioBuffer<float>& buffer,
         float scL, scR;
         if (useMIDITrigger || useHostSync)
         {
-            scL = scR = triggerBuffer[(size_t) (i / factor)];
+            scL = scR = triggerBuffer[(size_t) (i >> factorShift)];
         }
         else
         {
@@ -489,9 +492,9 @@ void CompressorEngine::processChunk (juce::AudioBuffer<float>& buffer,
         scL = sidechainEQ[0].processSample (sanitize (scL));
         scR = numChannels >= 2 ? sidechainEQ[1].processSample (sanitize (scR)) : scL;
 
-        if (i % factor == 0)
+        if ((i & factorMask) == 0)
         {
-            const int hi = i / factor;
+            const int hi = i >> factorShift;
             scEQBuffer.setSample (0, hi, scL);
             if (numChannels >= 2)
                 scEQBuffer.setSample (1, hi, scR);
@@ -513,8 +516,10 @@ void CompressorEngine::processChunk (juce::AudioBuffer<float>& buffer,
         if (isMidToSide) grR = grL;
         if (isSideToMid) grL = grR;
 
-        const float gainL = MathUtils::dbToGain (grL);
-        const float gainR = MathUtils::dbToGain (grR);
+        // Linked stereo (the default) gives equal GR on both sides, and no GR
+        // needs no conversion: skip the exp2 where it is redundant.
+        const float gainL = grL == 0.0f ? 1.0f : MathUtils::dbToGain (grL);
+        const float gainR = grR == grL ? gainL : (grR == 0.0f ? 1.0f : MathUtils::dbToGain (grR));
 
         // The line is written even at zero lookahead so that a later
         // lookahead change reads valid history (read == write at 0).
