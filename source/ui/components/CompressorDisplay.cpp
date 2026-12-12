@@ -103,9 +103,22 @@ void CompressorDisplay::timerCallback()
     float specW = (float) specBounds.getWidth();
     float specH = (float) specBounds.getHeight();
 
-    if (spectrumPre.update (processor.getFFTProcessorPre(), specW, specH))
+    const auto displayParams = processor.getParameterAttachment().getCurrentParameters();
+    if (! displayParams.analyzerOn)
+    {
+        visualiserPre.clear();
+        visualiserPost.clear();
+    }
+    else if (! displayParams.analyzerPre)
+    {
+        visualiserPre.clear();
+    }
+
+    if (displayParams.analyzerOn && displayParams.analyzerPre
+        && spectrumPre.update (processor.getFFTProcessorPre(), specW, specH))
         visualiserPre.pushFrame (spectrumPre.getSmoothedMagnitudes().data(), spectrumPre.getNumPoints());
-    if (spectrumPost.update (processor.getFFTProcessorPost(), specW, specH))
+    if (displayParams.analyzerOn
+        && spectrumPost.update (processor.getFFTProcessorPost(), specW, specH))
         visualiserPost.pushFrame (spectrumPost.getSmoothedMagnitudes().data(), spectrumPost.getNumPoints());
 
     const float dt = 1.0f / (float) Constants::kUITimerHz;

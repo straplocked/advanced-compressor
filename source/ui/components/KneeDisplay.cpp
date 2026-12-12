@@ -80,8 +80,8 @@ void KneeDisplay::paint (juce::Graphics& g)
     // No background fill: this sits on top of the spectrum analyser drawn by
     // CompressorDisplay, and an opaque fill here hid the analyser entirely.
 
-    // Grid lines
-    g.setColour (ColourPalette::gridLine());
+    // Grid lines (kept faint: the spectrum analyser shows through underneath)
+    g.setColour (ColourPalette::gridLine().withMultipliedAlpha (0.45f));
     for (float dB = -50.0f; dB <= 0.0f; dB += 10.0f)
     {
         float x = bounds.getX() + (dB - displayMinDB) / (displayMaxDB - displayMinDB) * w;
