@@ -218,15 +218,14 @@ external sidechain is upsampled through an identical filter chain.
 
 | Setting | Filter latency @ 48 kHz | CPU (10 s stereo, Clean + Tube, one core) |
 |---------|------------------------|-------------------------------------------|
-| 1x | 0 samples | ~0.3 % |
-| 2x | 49 samples | ~1 % |
-| 4x | 61 samples | ~2 % |
-| 8x | 65 samples | ~3.6 % |
-| 16x | 67 samples | ~7 % |
-| 32x | 68 samples | ~13 % |
+| 1x | 0 samples | ~0.25 % |
+| 2x | 49 samples | ~0.9 % |
+| 4x | 61 samples | ~1.7 % |
+| 8x | 65 samples | ~3.2 % |
+| 16x | 67 samples | ~6 % |
+| 32x | 68 samples | ~11 % |
 
-At 8x the oversampling filters (JUCE) are about 40 % of the remaining cost and the Tube
-waveshaper's `tanh` about 12 %.
+At 8x the JUCE half-band FIR filters are about 43 % of what remains (callgrind).
 
 Total reported latency = lookahead samples + filter latency. Measure with
 `./AdvancedCompressorTests AdvancedCompressorBench`.
