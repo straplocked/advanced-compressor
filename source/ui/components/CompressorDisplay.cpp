@@ -12,6 +12,7 @@
 #include "CompressorDisplay.h"
 #include "../../PluginProcessor.h"
 #include "../LookAndFeel/Fonts.h"
+#include "ui/LookAndFeel/ValueText.h"
 
 CompressorDisplay::CompressorDisplay (AdvancedCompressorProcessor& p)
     : processor (p)
@@ -155,7 +156,7 @@ void CompressorDisplay::timerCallback()
         auto formatLUFS = [] (float lufs) -> juce::String
         {
             if (lufs <= -99.0f) return "-inf";
-            return juce::String (lufs, 1);
+            return ValueText::fixed (lufs, 1);
         };
         juce::String loudText;
         loudText += "M: " + formatLUFS (frame->momentaryLUFS) + " LUFS\n";

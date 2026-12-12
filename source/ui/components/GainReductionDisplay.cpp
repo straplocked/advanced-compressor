@@ -11,6 +11,7 @@
 
 #include "GainReductionDisplay.h"
 #include "../LookAndFeel/Fonts.h"
+#include "ui/LookAndFeel/ValueText.h"
 
 GainReductionDisplay::GainReductionDisplay() = default;
 
@@ -54,7 +55,7 @@ void GainReductionDisplay::paint (juce::Graphics& g)
     auto textBounds = meterBounds.removeFromBottom (textH);
     g.setColour (ColourPalette::textBright().withAlpha (0.8f));
     g.setFont (Fonts::getBody (9.0f));
-    juce::String grText = juce::String (gainReduction, 1);
+    juce::String grText = ValueText::fixed (gainReduction, 1);
     g.drawText (grText, textBounds, juce::Justification::centred, false);
 
     // Border

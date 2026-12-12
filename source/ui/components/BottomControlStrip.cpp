@@ -14,15 +14,11 @@
 #include "../../PluginProcessor.h"
 #include "../LookAndFeel/ColourPalette.h"
 #include "../LookAndFeel/Fonts.h"
+#include "ui/LookAndFeel/ValueText.h"
 
 namespace
 {
-    /** One decimal place, without the "-0.0" that tiny negative values print. */
-    juce::String formatOneDecimal (double v)
-    {
-        const double r = std::round (v * 10.0) / 10.0;
-        return juce::String (r == 0.0 ? 0.0 : r, 1);
-    }
+    juce::String formatOneDecimal (double v) { return ValueText::fixed (v, 1); }
 }
 
 
@@ -459,7 +455,7 @@ void BottomControlStrip::resized()
         auto area = advancedPanel.getLocalBounds();
         auto knobArea = area.reduced (0, 3);
         int compactKnobW = 52;
-        int modeW = 48;
+        int modeW = 72;   // wide enough for "Normal" / "Bright" at the UI font size
         int advKnobContentW = compactKnobW * 8 + modeW * 2 + 6 * 2;
         auto knobRow = knobArea.withSizeKeepingCentre (advKnobContentW, knobArea.getHeight());
 
@@ -487,7 +483,7 @@ void BottomControlStrip::resized()
         {
             auto modeCol = knobRow.removeFromLeft (modeW);
             auto modeKnobH = modeCol.getHeight() - 28;
-            stereoModeSelector.setBounds (modeCol.removeFromTop (14 + modeKnobH).reduced (0, modeKnobH / 4 + 7));
+            stereoModeSelector.setBounds (modeCol.removeFromTop (14 + modeKnobH).withSizeKeepingCentre (modeW - 6, 22));
             stereoModeLabel.setBounds (modeCol);
         }
 
@@ -500,7 +496,7 @@ void BottomControlStrip::resized()
         {
             auto charCol = knobRow.removeFromLeft (modeW);
             auto charKnobH = charCol.getHeight() - 28;
-            charModeSelector.setBounds (charCol.removeFromTop (14 + charKnobH).reduced (0, charKnobH / 4 + 7));
+            charModeSelector.setBounds (charCol.removeFromTop (14 + charKnobH).withSizeKeepingCentre (modeW - 6, 22));
             charModeLabel.setBounds (charCol);
         }
     }
