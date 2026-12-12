@@ -16,6 +16,7 @@ Advanced Compressor has 51 automatable parameters organized into 9 groups. All p
 | `release` | Release | Float | 5 to 2500 | 100.0 | 0.3 | ms |
 | `hold` | Hold | Float | 0 to 500 | 0.0 | 0.4 | ms |
 | `lookahead` | Lookahead | Float | 0 to 20 | 0.0 | 0.5 | ms |
+| `auto_release` | Auto Release | Bool | | false | | |
 
 ### Style (1 parameter)
 

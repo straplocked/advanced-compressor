@@ -77,6 +77,15 @@ Smooths the instantaneous gain reduction with style-dependent ballistics:
 - **Standard mode**: One-pole attack/release with hold counter
 - **Opto mode**: Two-stage release where the blend between fast and slow release depends on GR depth (models LDR behavior)
 - **Program-dependent release**: Release speed adapts to GR depth (deeper compression = faster release)
+- **Auto Release** (`auto_release`, off by default, Pro-C 2 style): the envelope tracks a
+  long-term average of its own GR (4 x release, 50 ms to 2 s). GR deeper than that average
+  (a transient) releases at 0.25 x the Release setting; GR at or above it (sustained
+  compression) releases at 1.5 x, blended linearly over 6 dB of excess. While on it replaces
+  the style's own release shaping (Opto two-stage, program-dependent).
+
+  The toggle sits under Auto Gain in the Basic tab:
+
+  ![Auto Release toggle](images/auto-release-toggle.gif)
 
 The `StyleBehavior` struct scales the user's attack/release/hold values per style.
 
@@ -153,6 +162,21 @@ M/S decoding: `L = Mid + Side`, `R = Mid - Side`
 
 Circular delay line up to 20 ms, running at the oversampled rate. The sidechain detector sees the signal before the delay, allowing gain reduction to be applied before transients arrive. Reported as plugin latency for DAW compensation (also from `prepareToPlay`), and the dry/delta/bypass paths are delayed by the same amount.
 
+### Changing lookahead or oversampling while playing
+
+Both change the latency (and oversampling changes the whole wet path), so a change during
+playback is not applied instantly:
+
+1. the output fades out over 10 ms (smoothstep); the block is split where it reaches silence;
+2. the new setting is applied there and the new latency is reported from that block on;
+3. the output stays silent only until the new path has produced a full latency of real
+   output (needed after an oversampling switch, which clears the lookahead line and starts
+   new filters; a lookahead-only change needs no gap, since the line always records);
+4. the output fades back in over 10 ms.
+
+The envelope keeps its gain reduction across an oversampling switch, so the level does not
+overshoot after the fade-in. Before playback (and after a reset) changes apply at once.
+
 ## Static curve
 
 `StaticCurve.h` is the single source of truth for a style's effective ratio (clamped at 1:1) and knee, used by both the engine and the knee display. For the feedback styles (Classic, Bus, Vari-Mu) the displayed curve is the solved
@@ -194,15 +218,26 @@ external sidechain is upsampled through an identical filter chain.
 
 | Setting | Filter latency @ 48 kHz | CPU (10 s stereo, Clean + Tube, one core) |
 |---------|------------------------|-------------------------------------------|
-| 1x | 0 samples | ~2 % |
-| 2x | 49 samples | ~3 % |
-| 4x | 61 samples | ~4 % |
-| 8x | 65 samples | ~6 % |
-| 16x | 67 samples | ~10 % |
-| 32x | 68 samples | ~16 % |
+| 1x | 0 samples | ~0.3 % |
+| 2x | 49 samples | ~1 % |
+| 4x | 61 samples | ~2 % |
+| 8x | 65 samples | ~3.6 % |
+| 16x | 67 samples | ~7 % |
+| 32x | 68 samples | ~13 % |
+
+At 8x the oversampling filters (JUCE) are about 40 % of the remaining cost and the Tube
+waveshaper's `tanh` about 12 %.
 
 Total reported latency = lookahead samples + filter latency. Measure with
 `./AdvancedCompressorTests AdvancedCompressorBench`.
+
+## Loudness meter
+
+`LoudnessMeter.h` implements ITU-R BS.1770-4 / EBU R128 on the audio thread in O(1) per
+sample: K-weighted power is summed into 100 ms hops; Momentary is the last 4 hops,
+Short-term the last 30 (both updated at 10 Hz); Integrated uses absolute (-70 LUFS) and
+relative (-10 LU) gating over a fixed histogram of 0.05 LU bins with exact power sums.
+Nothing allocates after `prepare()`. Tested against EBU Tech 3341 cases 1-4 (within 0.1 LU).
 
 ## Key Math Functions
 
