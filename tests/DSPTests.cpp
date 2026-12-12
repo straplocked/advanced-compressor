@@ -10,6 +10,7 @@
 #include "dsp/CharacterProcessor.h"
 #include "dsp/CompressorCore.h"
 #include "dsp/DelayLine.h"
+#include "dsp/StaticCurve.h"
 #include "utils/CompressorMath.h"
 
 using namespace TestHelpers;
@@ -92,6 +93,28 @@ public:
             // Peak of the last 100 ms should be ~ -15 dB (0 dBFS peak, 4:1 above -20)
             const float peak = out.getMagnitude (0, out.getNumSamples() - 4800, 4800);
             expectWithinAbsoluteError (juce::Decibels::gainToDecibels (peak), -15.0f, 1.0f);
+        }
+
+        beginTest ("Steady-state GR equals the displayed static curve for every feed-forward style");
+        for (int style = 0; style < 14; ++style)
+        {
+            const auto behavior = getStyleBehavior (static_cast<CompressorStyle> (style));
+            if (behavior.feedback)
+                continue;   // feedback topologies settle below the feed-forward curve by design
+            for (float levelDB : { -40.0f, -26.0f, -20.0f, -6.0f })
+            {
+                auto p = neutralParams();
+                p.style = style; p.threshold = -24.0f; p.ratio = 4.0f; p.knee = 6.0f; p.range = 40.0f;
+                p.attackMs = 1.0f; p.releaseMs = 20.0f;
+                const float amp = juce::Decibels::decibelsToGain (levelDB);
+                juce::AudioBuffer<float> in (2, 48000);
+                for (int ch = 0; ch < 2; ++ch) juce::FloatVectorOperations::fill (in.getWritePointer (ch), amp, 48000);
+                auto out = runEngine (p, in, 512);
+                const float measured = juce::Decibels::gainToDecibels (out.getSample (0, 47999) / amp);
+                const float expected = StaticCurve::gainDB (levelDB, p.threshold, p.ratio, p.knee, p.range, style);
+                expectWithinAbsoluteError (measured, expected, 0.05f,
+                                           "style " + juce::String (style) + " @ " + juce::String (levelDB) + " dB");
+            }
         }
 
         beginTest ("Release follows the release knob (peak detector has no hidden decay)");

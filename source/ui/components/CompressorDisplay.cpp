@@ -132,7 +132,7 @@ void CompressorDisplay::timerCallback()
         auto params = processor.getParameterAttachment().getCurrentParameters();
         float inputDB = std::max (frame->inputL, frame->inputR);
         kneeDisplay.setStyle (params.style);
-        kneeDisplay.updateParameters (params.threshold, params.ratio, params.knee, inputDB);
+        kneeDisplay.updateParameters (params.threshold, params.ratio, params.knee, params.range, inputDB);
 
         // Update loudness readout
         auto formatLUFS = [] (float lufs) -> juce::String

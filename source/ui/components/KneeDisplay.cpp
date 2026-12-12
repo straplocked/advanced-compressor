@@ -11,41 +11,31 @@
 
 #include "KneeDisplay.h"
 #include "../../utils/CompressorMath.h"
+#include "../../dsp/StaticCurve.h"
 
 KneeDisplay::KneeDisplay() = default;
 
 void KneeDisplay::setStyle (int styleIndex) { currentStyle = styleIndex; }
 
-// Helper: compute gain change for the current style
-static float computeGainForStyle (float inputDB, float thresh, float rat, float kn, int style)
+// Helper: compute gain change for the current style -- the same curve the
+// DSP uses (style knee offset, ratio scale, variable ratio, range).
+float KneeDisplay::curveGain (float inputDB) const
 {
-    auto behavior = getStyleBehavior (static_cast<CompressorStyle> (style));
-
-    if (behavior.ttm)
-    {
-        // TTM: sum of downward + upward
-        float down = CompressorMath::computeGainReduction (inputDB, thresh, rat, kn, 60.0f);
-        float up = CompressorMath::computeUpwardGain (inputDB, thresh, rat, kn, 60.0f);
-        return down + up;
-    }
-
-    if (behavior.upward)
-        return CompressorMath::computeUpwardGain (inputDB, thresh, rat, kn, 60.0f);
-
-    return CompressorMath::computeGainReduction (inputDB, thresh, rat, kn, 60.0f);
+    return StaticCurve::gainDB (inputDB, threshold, ratio, knee, range, currentStyle);
 }
 
-void KneeDisplay::updateParameters (float thresh, float rat, float kn, float inputDB)
+void KneeDisplay::updateParameters (float thresh, float rat, float kn, float rng, float inputDB)
 {
     threshold = thresh;
     ratio = rat;
     knee = kn;
+    range = rng;
     inputLevel = inputDB;
 
     // Add current operating point to trail
     if (inputDB > displayMinDB)
     {
-        float gr = computeGainForStyle (inputDB, threshold, ratio, knee, currentStyle);
+        float gr = curveGain (inputDB);
         float outputDB = inputDB + gr;
 
         // Age existing points
@@ -101,9 +91,10 @@ void KneeDisplay::paint (juce::Graphics& g)
     g.drawVerticalLine ((int) threshX, bounds.getY(), bounds.getBottom());
 
     // Knee region shading
-    if (knee > 0.01f)
+    const float effKnee = StaticCurve::effectiveKnee (knee, currentStyle);
+    if (effKnee > 0.01f)
     {
-        float halfKnee = knee * 0.5f;
+        float halfKnee = effKnee * 0.5f;
         float kneeStartX = bounds.getX() + (threshold - halfKnee - displayMinDB) / (displayMaxDB - displayMinDB) * w;
         float kneeEndX = bounds.getX() + (threshold + halfKnee - displayMinDB) / (displayMaxDB - displayMinDB) * w;
         g.setColour (ColourPalette::kneeRegion());
@@ -115,7 +106,7 @@ void KneeDisplay::paint (juce::Graphics& g)
     bool started = false;
     for (float inputDB = displayMinDB; inputDB <= displayMaxDB; inputDB += 0.5f)
     {
-        float gr = computeGainForStyle (inputDB, threshold, ratio, knee, currentStyle);
+        float gr = curveGain (inputDB);
         float outputDB = inputDB + gr;
 
         float x = bounds.getX() + (inputDB - displayMinDB) / (displayMaxDB - displayMinDB) * w;
@@ -151,7 +142,7 @@ void KneeDisplay::paint (juce::Graphics& g)
     // Current operating point (brightest)
     if (inputLevel > displayMinDB)
     {
-        float gr = computeGainForStyle (inputLevel, threshold, ratio, knee, currentStyle);
+        float gr = curveGain (inputLevel);
         float outputDB = inputLevel + gr;
 
         float opX = bounds.getX() + (inputLevel - displayMinDB) / (displayMaxDB - displayMinDB) * w;

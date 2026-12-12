@@ -10,6 +10,7 @@
  */
 
 #include "CompressorEngine.h"
+#include "StaticCurve.h"
 #include "../utils/MathUtils.h"
 
 namespace
@@ -119,10 +120,11 @@ void CompressorEngine::applyCoreParameters()
     auto style = static_cast<CompressorStyle> (params.style);
     auto behavior = getStyleBehavior (style);
 
-    float effectiveKnee = std::max (0.0f, params.knee + behavior.kneeOffset);
-    // Style ratio scaling must never turn a compressor into an expander
-    // (e.g. Smooth scales by 0.7, which made ratio 1.2 an expander).
-    float effectiveRatio = std::max (1.0f, params.ratio * behavior.ratioScale);
+    juce::ignoreUnused (behavior);
+    // Style ratio scaling is clamped at 1:1 (Smooth scales by 0.7, which
+    // made ratio 1.2 an expander). Shared with the knee display.
+    const float effectiveKnee = StaticCurve::effectiveKnee (params.knee, params.style);
+    const float effectiveRatio = StaticCurve::effectiveRatio (params.ratio, params.style);
 
     for (auto& core : cores)
     {
@@ -153,8 +155,8 @@ float CompressorEngine::computeStaticAutoGainDB (float threshold, float ratio, f
     if (behavior.upward)
         return 0.0f;
     return AutoGainComputer::computeMakeupDB (threshold,
-                                              std::max (1.0f, ratio * behavior.ratioScale),
-                                              std::max (0.0f, knee + behavior.kneeOffset),
+                                              StaticCurve::effectiveRatio (ratio, style),
+                                              StaticCurve::effectiveKnee (knee, style),
                                               range);
 }
 
