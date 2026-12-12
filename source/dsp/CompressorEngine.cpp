@@ -136,6 +136,7 @@ void CompressorEngine::applyCoreParameters()
         core.setAttack (params.attackMs);
         core.setRelease (params.releaseMs);
         core.setHold (params.holdMs);
+        core.setAutoRelease (params.autoRelease);
     }
 
     for (auto& sc : sidechainEQ)

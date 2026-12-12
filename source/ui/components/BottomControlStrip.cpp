@@ -113,6 +113,16 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
     autoGainButton.setComponentID ("bottom.autoGain");
     basicPanel.addAndMakeVisible (autoGainButton);
 
+    // Auto Release toggle (program-dependent release)
+    autoReleaseButton.setClickingTogglesState (true);
+    autoReleaseButton.setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+    autoReleaseButton.setColour (juce::TextButton::textColourOffId, ColourPalette::textDim());
+    autoReleaseButton.setColour (juce::TextButton::buttonOnColourId, ColourPalette::thresholdAccent().withAlpha (0.25f));
+    autoReleaseButton.setColour (juce::TextButton::textColourOnId, ColourPalette::textBright());
+    autoReleaseButton.setComponentID ("bottom.autoRelease");
+    autoReleaseButton.setTooltip ("Auto release: transients recover fast, sustained compression recovers slowly. The Release knob sets the centre time.");
+    basicPanel.addAndMakeVisible (autoReleaseButton);
+
     // ========================= Advanced tab setup =========================
 
     auto setupCompactKnob = [] (juce::Component& parent, juce::Slider& slider, juce::Label& title,
@@ -242,6 +252,7 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
     styleAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (apvts, ParamIDs::kCompStyle, styleSelector);
     analyzerAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (apvts, ParamIDs::kAnalyzerOn, analyzerButton);
     autoGainAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (apvts, ParamIDs::kAutoGain, autoGainButton);
+    autoReleaseAttach = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (apvts, ParamIDs::kAutoRelease, autoReleaseButton);
 
     // Advanced tab
     kneeAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, ParamIDs::kKnee, kneeSlider);
@@ -417,6 +428,7 @@ void BottomControlStrip::resized()
             auto btnArea = styleCol;
             analyzerButton.setBounds (btnArea.removeFromTop (btnH).reduced (4, 0));
             autoGainButton.setBounds (btnArea.removeFromTop (btnH).reduced (4, 0));
+            autoReleaseButton.setBounds (btnArea.removeFromTop (btnH).reduced (4, 0));
         }
 
         row.removeFromLeft (4);

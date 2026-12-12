@@ -176,6 +176,8 @@ void PresetManager::resetToDefaults()
         p->setValueNotifyingHost (0.0f);
     if (auto* p = apvts.getParameter (ParamIDs::kAutoThresh))
         p->setValueNotifyingHost (0.0f);
+    if (auto* p = apvts.getParameter (ParamIDs::kAutoRelease))
+        p->setValueNotifyingHost (0.0f);
 }
 
 void PresetManager::applyPresetData (const CompressorPresetData& data)
@@ -211,6 +213,9 @@ void PresetManager::applyPresetData (const CompressorPresetData& data)
         p->setValueNotifyingHost (data.autoGain ? 1.0f : 0.0f);
     if (auto* p = apvts.getParameter (ParamIDs::kAutoThresh))
         p->setValueNotifyingHost (data.autoThresh ? 1.0f : 0.0f);
+    // Preset data predates auto release: presets load with it off.
+    if (auto* p = apvts.getParameter (ParamIDs::kAutoRelease))
+        p->setValueNotifyingHost (0.0f);
 }
 
 bool PresetManager::saveCurrentAsPreset (const juce::String& name, const juce::String& category)

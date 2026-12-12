@@ -31,6 +31,11 @@ public:
     // Set RMS window size in ms
     void setRMSWindowMs (float ms);
 
+    // Mean-square state is rate independent, so it can be carried across a
+    // sample-rate (oversampling factor) change.
+    float getMeanSquare() const { return rmsSquared; }
+    void setMeanSquare (float ms) { rmsSquared = ms; }
+
 private:
     double currentSampleRate = 44100.0;
     bool peak = true;

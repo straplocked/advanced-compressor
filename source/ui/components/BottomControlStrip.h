@@ -59,6 +59,7 @@ private:
     // Basic tab buttons
     juce::TextButton analyzerButton { "Analyzer" };
     juce::TextButton autoGainButton { "Auto Gain" };
+    juce::TextButton autoReleaseButton { "Auto Release" };
 
     // ========== Advanced tab: Secondary controls (compact) ==========
     // Group A: Dynamics refinement
@@ -97,6 +98,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> styleAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> analyzerAttach;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> autoGainAttach;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> autoReleaseAttach;
 
     // Advanced tab
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> kneeAttach;

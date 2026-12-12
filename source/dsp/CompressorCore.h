@@ -33,6 +33,12 @@ public:
     void setAttack (float ms);
     void setRelease (float ms);
     void setHold (float ms);
+    void setAutoRelease (bool on);
+
+    // Changes the processing rate (oversampling factor) while keeping the
+    // gain-reduction state, so a factor change during playback does not
+    // restart the envelope from 0 dB.
+    void changeSampleRateKeepingState (double sampleRate);
 
     // Process sidechain sample, returns gain change in dB
     // Downward: negative (reduction), Upward: positive (boost), TTM: combined

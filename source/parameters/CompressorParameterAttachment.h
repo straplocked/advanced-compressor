@@ -24,6 +24,7 @@ struct CompressorParameters
     float releaseMs   = 100.0f;
     float holdMs      = 0.0f;
     float lookaheadMs = 0.0f;
+    bool  autoRelease = false;
     int   style       = 0;
 
     float inputGain   = 0.0f;
@@ -89,6 +90,7 @@ public:
         rawRelease     = apvts.getRawParameterValue (ParamIDs::kRelease);
         rawHold        = apvts.getRawParameterValue (ParamIDs::kHold);
         rawLookahead   = apvts.getRawParameterValue (ParamIDs::kLookahead);
+        rawAutoRelease = apvts.getRawParameterValue (ParamIDs::kAutoRelease);
         rawStyle       = apvts.getRawParameterValue (ParamIDs::kCompStyle);
 
         rawInputGain   = apvts.getRawParameterValue (ParamIDs::kInputGain);
@@ -150,6 +152,7 @@ public:
         p.releaseMs   = rawRelease->load();
         p.holdMs      = rawHold->load();
         p.lookaheadMs = rawLookahead->load();
+        p.autoRelease = rawAutoRelease->load() >= 0.5f;
         p.style       = (int) rawStyle->load();
 
         p.inputGain   = rawInputGain->load();
@@ -210,6 +213,7 @@ private:
     std::atomic<float>* rawRelease     = nullptr;
     std::atomic<float>* rawHold        = nullptr;
     std::atomic<float>* rawLookahead   = nullptr;
+    std::atomic<float>* rawAutoRelease = nullptr;
     std::atomic<float>* rawStyle       = nullptr;
 
     std::atomic<float>* rawInputGain   = nullptr;

@@ -24,6 +24,7 @@ void EnvelopeFollower::reset()
     currentGR = 0.0f;
     holdCounter = 0;
     prevTargetGR = 0.0f;
+    autoSustainGR = 0.0f;
     // Coefficients (incl. the opto release pair) are not state: keep them.
 }
 
@@ -60,6 +61,11 @@ void EnvelopeFollower::setHold (float holdMs)
     updateCoefficients();
 }
 
+void EnvelopeFollower::setAutoRelease (bool shouldBeOn)
+{
+    autoRelease = shouldBeOn;
+}
+
 void EnvelopeFollower::updateCoefficients()
 {
     coefficientsValid = true;
@@ -79,6 +85,13 @@ void EnvelopeFollower::updateCoefficients()
             progDepReleaseCoeffs[(size_t) db] = CompressorMath::timeToCoeff (effectiveRelease / (1.0f + (float) db * 0.05f),
                                                                              currentSampleRate);
     }
+
+    // Auto release: fast/slow release pair and the sustain averager
+    autoFastCoeff = CompressorMath::timeToCoeff (effectiveRelease * kAutoFastScale, currentSampleRate);
+    autoSlowCoeff = CompressorMath::timeToCoeff (effectiveRelease * kAutoSlowScale, currentSampleRate);
+    autoAverageCoeff = CompressorMath::timeToCoeff (std::clamp (effectiveRelease * kAutoAverageScale,
+                                                                kAutoAverageMinMs, kAutoAverageMaxMs),
+                                                    currentSampleRate);
 
     // Opto two-stage release coefficients
     if (currentStyle == CompressorStyle::Opto)
@@ -128,7 +141,17 @@ float EnvelopeFollower::processSample (float targetGR)
         }
         else
         {
-            if (currentStyle == CompressorStyle::Opto)
+            if (autoRelease)
+            {
+                // Excess of the current GR over its sustained average decides
+                // the speed: transient -> fast, sustained -> slow. Linear
+                // blend of coefficients, no per-sample exp().
+                const float excess = autoSustainGR - currentGR;   // > 0: deeper than usual
+                const float blend = std::clamp (excess / kAutoSpanDB, 0.0f, 1.0f);
+                const float coeff = autoSlowCoeff + blend * (autoFastCoeff - autoSlowCoeff);
+                currentGR = coeff * currentGR + (1.0f - coeff) * targetGR;
+            }
+            else if (currentStyle == CompressorStyle::Opto)
             {
                 // Opto two-stage release: fast initial, then slow
                 float grDepth = std::abs (currentGR);
@@ -152,6 +175,10 @@ float EnvelopeFollower::processSample (float targetGR)
             }
         }
     }
+
+    // Tracked even when auto release is off, so toggling it on mid-stream
+    // starts from a meaningful average.
+    autoSustainGR = autoAverageCoeff * autoSustainGR + (1.0f - autoAverageCoeff) * currentGR;
 
     prevTargetGR = targetGR;
     return currentGR;

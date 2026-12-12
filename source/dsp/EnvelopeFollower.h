@@ -30,6 +30,24 @@ public:
     void setRelease (float releaseMs);
     void setHold (float holdMs);
 
+    // Auto release (Pro-C 2 style). The release time adapts between
+    // kAutoFastScale x and kAutoSlowScale x the release setting: GR that sits
+    // deeper than its own long-term average (a transient) recovers fast,
+    // GR that has been sustained recovers slowly. Off by default.
+    void setAutoRelease (bool shouldBeOn);
+    bool isAutoRelease() const { return autoRelease; }
+
+    static constexpr float kAutoFastScale = 0.25f;
+    static constexpr float kAutoSlowScale = 1.5f;
+    static constexpr float kAutoSpanDB = 6.0f;          // excess GR for a fully fast release
+    static constexpr float kAutoAverageScale = 4.0f;    // sustain averager = 4 x release
+    static constexpr float kAutoAverageMinMs = 50.0f;
+    static constexpr float kAutoAverageMaxMs = 2000.0f;
+
+    // Envelope state (dB), for carrying GR across a sample-rate change.
+    float getEnvelopeDB() const { return currentGR; }
+    void setEnvelopeDB (float gr) { currentGR = gr; autoSustainGR = gr; }
+
     // Process gain reduction value and apply envelope shaping
     // Input: target gain reduction in dB (negative)
     // Output: smoothed gain reduction in dB (negative)
@@ -65,6 +83,13 @@ private:
     // precomputed so the audio loop does no exp() per sample.
     static constexpr int kProgDepTableMaxDB = 64;
     std::array<float, kProgDepTableMaxDB + 1> progDepReleaseCoeffs {};
+
+    // Auto release
+    bool autoRelease = false;
+    float autoFastCoeff = 0.0f;
+    float autoSlowCoeff = 0.0f;
+    float autoAverageCoeff = 0.0f;
+    float autoSustainGR = 0.0f;   // long-term average of the envelope (dB)
 
     // Op-El gain-dependent attack state
     float opElSlowAttack = 0.0f;

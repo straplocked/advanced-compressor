@@ -24,6 +24,7 @@ namespace ParamIDs
     constexpr const char* kRelease    = "release";
     constexpr const char* kHold       = "hold";
     constexpr const char* kLookahead  = "lookahead";
+    constexpr const char* kAutoRelease = "auto_release";
 
     // Style
     constexpr const char* kCompStyle  = "comp_style";

@@ -100,6 +100,29 @@ void CompressorCore::setHold (float ms)
         upwardEnvelope.setHold (ms);
 }
 
+void CompressorCore::setAutoRelease (bool on)
+{
+    envelope.setAutoRelease (on);
+    upwardEnvelope.setAutoRelease (on);
+}
+
+void CompressorCore::changeSampleRateKeepingState (double sampleRate)
+{
+    const float env = envelope.getEnvelopeDB();
+    const float upEnv = upwardEnvelope.getEnvelopeDB();
+    const float meanSquare = detector.getMeanSquare();
+    const float gr = currentGR;
+    const float fb = feedbackGR;
+
+    prepare (sampleRate);
+
+    envelope.setEnvelopeDB (env);
+    upwardEnvelope.setEnvelopeDB (upEnv);
+    detector.setMeanSquare (meanSquare);
+    currentGR = gr;
+    feedbackGR = fb;
+}
+
 float CompressorCore::processSidechain (float scSample)
 {
     // In feedback mode, add previous gain reduction to the input

@@ -4,6 +4,7 @@ add_executable(AdvancedCompressorTests
     TestMain.cpp
     DSPTests.cpp
     ProcessorTests.cpp
+    AutoReleaseTests.cpp
 )
 
 # The shared-code library links JUCE modules privately; borrow its include

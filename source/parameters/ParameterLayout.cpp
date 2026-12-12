@@ -336,6 +336,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         ParamIDs::getMeterScaleNames(),
         Constants::kDefaultMeterScaleIndex));
 
+    // ---- Added after 0.1: appended so existing parameter order is unchanged ----
+
+    // Auto release (Pro-C 2 style). Off by default so saved sessions sound the same.
+    layout.add (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { ParamIDs::kAutoRelease, 1 },
+        "Auto Release",
+        false));
+
     return layout;
 }
 
