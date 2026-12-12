@@ -11,8 +11,7 @@
 
 #include "CompressorDisplay.h"
 #include "../../PluginProcessor.h"
-#include "../LookAndFeel/Fonts.h"
-#include "ui/LookAndFeel/ValueText.h"
+#include <pfs_core/pfs_core.h>
 
 CompressorDisplay::CompressorDisplay (AdvancedCompressorProcessor& p)
     : processor (p)
@@ -37,7 +36,7 @@ CompressorDisplay::CompressorDisplay (AdvancedCompressorProcessor& p)
     // (for hold-to-capture). It is drawn transparent so the spectrum shows.
     kneeDisplay.setInterceptsMouseClicks (false, false);
 
-    loudnessLabel.setFont (Fonts::getBody (11.0f));
+    loudnessLabel.setFont (pfs::Fonts::getBody (11.0f));
     loudnessLabel.setColour (juce::Label::textColourId, ColourPalette::axisText());
     loudnessLabel.setJustificationType (juce::Justification::centredRight);
     addAndMakeVisible (loudnessLabel);
@@ -156,7 +155,7 @@ void CompressorDisplay::timerCallback()
         auto formatLUFS = [] (float lufs) -> juce::String
         {
             if (lufs <= -99.0f) return "-inf";
-            return ValueText::fixed (lufs, 1);
+            return pfs::ValueText::fixed (lufs, 1);
         };
         juce::String loudText;
         loudText += "M: " + formatLUFS (frame->momentaryLUFS) + " LUFS\n";

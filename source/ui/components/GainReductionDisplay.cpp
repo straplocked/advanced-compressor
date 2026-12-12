@@ -10,8 +10,7 @@
  */
 
 #include "GainReductionDisplay.h"
-#include "../LookAndFeel/Fonts.h"
-#include "ui/LookAndFeel/ValueText.h"
+#include <pfs_core/pfs_core.h>
 
 GainReductionDisplay::GainReductionDisplay() = default;
 
@@ -26,7 +25,7 @@ void GainReductionDisplay::paint (juce::Graphics& g)
     // "GR" heading at top
     float labelH = 12.0f;
     g.setColour (ColourPalette::axisText());
-    g.setFont (Fonts::getBody (10.0f));
+    g.setFont (pfs::Fonts::getBody (10.0f));
     g.drawText ("GR", bounds.withHeight (labelH), juce::Justification::centred, false);
 
     // Meter area below label
@@ -54,8 +53,8 @@ void GainReductionDisplay::paint (juce::Graphics& g)
     float textH = 14.0f;
     auto textBounds = meterBounds.removeFromBottom (textH);
     g.setColour (ColourPalette::textBright().withAlpha (0.8f));
-    g.setFont (Fonts::getBody (9.0f));
-    juce::String grText = ValueText::fixed (gainReduction, 1);
+    g.setFont (pfs::Fonts::getBody (9.0f));
+    juce::String grText = pfs::ValueText::fixed (gainReduction, 1);
     g.drawText (grText, textBounds, juce::Justification::centred, false);
 
     // Border

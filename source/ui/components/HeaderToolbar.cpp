@@ -13,7 +13,7 @@
 #include "../../PluginProcessor.h"
 #include "../../parameters/ParameterIDs.h"
 #include "../../midi/MIDILearnManager.h"
-#include "../LookAndFeel/Fonts.h"
+#include <pfs_core/pfs_core.h>
 
 HeaderToolbar::HeaderToolbar (AdvancedCompressorProcessor& p)
     : processor (p),
@@ -171,7 +171,7 @@ void HeaderToolbar::paint (juce::Graphics& g)
     g.drawLine (0.0f, bottomY - 0.5f, bounds.getRight(), bottomY - 0.5f, 1.0f);
 
     // Title with drop shadow (matching EQ pattern)
-    g.setFont (Fonts::getTitle (17.5f));
+    g.setFont (pfs::Fonts::getTitle (17.5f));
     g.setColour (juce::Colour (0x40000000));
     g.drawText ("ADVANCED COMPRESSOR", 13, 1, 250, getHeight(), juce::Justification::centredLeft, true);
     g.setColour (ColourPalette::textBright());

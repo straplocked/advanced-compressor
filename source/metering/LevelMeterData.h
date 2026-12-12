@@ -12,7 +12,7 @@
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
-#include "../analyzer/TripleBuffer.h"
+#include <pfs_core/pfs_core.h>
 #include "../utils/Constants.h"
 #include "LoudnessMeter.h"
 #include <array>
@@ -43,13 +43,13 @@ public:
     void pushOutputLevel (const juce::AudioBuffer<float>& buffer);
     void pushGainReduction (float grL, float grR);
 
-    TripleBuffer<MeterFrame>& getBuffer() { return meterBuffer; }
+    pfs::TripleBuffer<MeterFrame>& getBuffer() { return meterBuffer; }
 
 private:
     void publishFrame();
     float computePeakDB (const float* data, int numSamples) const;
 
-    TripleBuffer<MeterFrame> meterBuffer;
+    pfs::TripleBuffer<MeterFrame> meterBuffer;
     MeterFrame currentFrame;
     LoudnessMeter loudnessMeter;
     double currentSampleRate = 44100.0;

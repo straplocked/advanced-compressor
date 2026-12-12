@@ -6,6 +6,10 @@ Advanced Compressor is a JUCE 8 audio plugin (VST3/AU/CLAP/Standalone) implement
 
 ![Advanced Compressor](docs/images/plugin-screenshot.png)
 
+## Shared code (pfs-core)
+
+Fonts, value formatting (`pfs::ValueText`), `pfs::TripleBuffer` and the spectrum visualiser live in the shared JUCE module `libs/pfs-core` (submodule, repo straplocked/pfs-core), namespace `pfs`. Include `<pfs_core/pfs_core.h>`. Change shared code there, not in this repo, and keep all four Advanced plugins building.
+
 ## Build
 
 ```bash
