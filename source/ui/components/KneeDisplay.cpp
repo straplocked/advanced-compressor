@@ -77,9 +77,8 @@ void KneeDisplay::paint (juce::Graphics& g)
     float w = bounds.getWidth();
     float h = bounds.getHeight();
 
-    // Background
-    g.setColour (ColourPalette::curveArea());
-    g.fillRoundedRectangle (bounds, 4.0f);
+    // No background fill: this sits on top of the spectrum analyser drawn by
+    // CompressorDisplay, and an opaque fill here hid the analyser entirely.
 
     // Grid lines
     g.setColour (ColourPalette::gridLine());

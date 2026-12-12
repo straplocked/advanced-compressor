@@ -18,6 +18,7 @@
 #include "GRHistoryGraph.h"
 #include "../../analyzer/SpectrumAnalyzer.h"
 #include "../../analyzer/FFTProcessor.h"
+#include "../../analyzer/PfsSpectrumVisualiser.h"
 #include "../../metering/LevelMeterData.h"
 #include "../../metering/PeakHoldCalculator.h"
 #include "../LookAndFeel/ColourPalette.h"
@@ -37,6 +38,12 @@ public:
     void resized() override;
     void timerCallback() override;
 
+    // Hold-to-capture: hold the mouse on the display to freeze the analyser
+    // and label its peaks; release to resume.
+    void paintOverChildren (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+
 private:
     AdvancedCompressorProcessor& processor;
 
@@ -48,6 +55,12 @@ private:
 
     SpectrumAnalyzer spectrumPre;
     SpectrumAnalyzer spectrumPost;
+
+    pfs::SpectrumVisualiser visualiserPre;
+    pfs::SpectrumVisualiser visualiserPost;
+    pfs::SpectrumVisualiser::Style preStyle() const;
+    pfs::SpectrumVisualiser::Style postStyle() const;
+    juce::Rectangle<int> getSpectrumArea() const;
 
     PeakHoldCalculator inputPeakL, inputPeakR;
     PeakHoldCalculator outputPeakL, outputPeakR;

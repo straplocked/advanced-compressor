@@ -29,6 +29,12 @@ CompressorDisplay::CompressorDisplay (AdvancedCompressorProcessor& p)
 
     spectrumPre.prepare (Constants::kCurveResolution);
     spectrumPost.prepare (Constants::kCurveResolution);
+    visualiserPre.prepare (Constants::kCurveResolution, Constants::kAnalyzerMinDB, Constants::kAnalyzerMaxDB);
+    visualiserPost.prepare (Constants::kCurveResolution, Constants::kAnalyzerMinDB, Constants::kAnalyzerMaxDB);
+
+    // The knee display sits on top of the spectrum: let clicks through to us
+    // (for hold-to-capture). It is drawn transparent so the spectrum shows.
+    kneeDisplay.setInterceptsMouseClicks (false, false);
 
     loudnessLabel.setFont (Fonts::getBody (11.0f));
     loudnessLabel.setColour (juce::Label::textColourId, ColourPalette::axisText());
@@ -52,22 +58,9 @@ void CompressorDisplay::paint (juce::Graphics& g)
     g.fillRect (bounds);
 
     // Spectrum backdrop (within knee display area, excluding right meter cluster)
-    auto specBounds = bounds.withTrimmedRight (80.0f).reduced (4.0f, 0.0f);
-
-    g.saveState();
-    g.setOrigin ((int) specBounds.getX(), (int) specBounds.getY());
-
-    // Pre spectrum
-    g.setColour (ColourPalette::spectrumPre());
-    g.fillPath (spectrumPre.getFillPath());
-
-    // Post spectrum
-    g.setColour (ColourPalette::spectrumPost());
-    g.fillPath (spectrumPost.getFillPath());
-    g.setColour (ColourPalette::spectrumPost().withAlpha (0.8f));
-    g.strokePath (spectrumPost.getPath(), juce::PathStrokeType (1.0f));
-
-    g.restoreState();
+    auto specBounds = getSpectrumArea().toFloat();
+    visualiserPre.paint (g, specBounds, preStyle());
+    visualiserPost.paint (g, specBounds, postStyle());
 
     // Border
     g.setColour (ColourPalette::gridLine());
@@ -106,12 +99,18 @@ void CompressorDisplay::resized()
 void CompressorDisplay::timerCallback()
 {
     // Update spectrum (same area as paint)
-    auto specBounds = getLocalBounds().withTrimmedRight (80).reduced (4, 0);
+    auto specBounds = getSpectrumArea();
     float specW = (float) specBounds.getWidth();
     float specH = (float) specBounds.getHeight();
 
-    spectrumPre.update (processor.getFFTProcessorPre(), specW, specH);
-    spectrumPost.update (processor.getFFTProcessorPost(), specW, specH);
+    if (spectrumPre.update (processor.getFFTProcessorPre(), specW, specH))
+        visualiserPre.pushFrame (spectrumPre.getSmoothedMagnitudes().data(), spectrumPre.getNumPoints());
+    if (spectrumPost.update (processor.getFFTProcessorPost(), specW, specH))
+        visualiserPost.pushFrame (spectrumPost.getSmoothedMagnitudes().data(), spectrumPost.getNumPoints());
+
+    const float dt = 1.0f / (float) Constants::kUITimerHz;
+    visualiserPre.tick (dt);
+    visualiserPost.tick (dt);
 
     // Update meters from triple buffer
     auto& meterData = processor.getCompressorEngine().getMeterData();
@@ -148,4 +147,54 @@ void CompressorDisplay::timerCallback()
     }
 
     repaint();
+}
+
+juce::Rectangle<int> CompressorDisplay::getSpectrumArea() const
+{
+    return getLocalBounds().withTrimmedRight (80).reduced (4, 0);
+}
+
+pfs::SpectrumVisualiser::Style CompressorDisplay::preStyle() const
+{
+    pfs::SpectrumVisualiser::Style st;
+    st.accent = ColourPalette::spectrumPre().withAlpha (1.0f);
+    st.fillTopAlpha = 0.22f;
+    st.strokeAlpha = 0.35f;
+    st.strokeWidth = 1.0f;
+    st.trails = false;
+    st.peakHold = false;
+    return st;
+}
+
+pfs::SpectrumVisualiser::Style CompressorDisplay::postStyle() const
+{
+    pfs::SpectrumVisualiser::Style st;
+    st.accent = ColourPalette::spectrumPost().withAlpha (1.0f);
+    st.fillTopAlpha = 0.22f;   // a little quieter than the EQ: the knee curve leads here
+    return st;
+}
+
+void CompressorDisplay::mouseDown (const juce::MouseEvent&)
+{
+    visualiserPre.setFrozen (true);
+    visualiserPost.setFrozen (true);
+    repaint();
+}
+
+void CompressorDisplay::mouseUp (const juce::MouseEvent&)
+{
+    visualiserPre.setFrozen (false);
+    visualiserPost.setFrozen (false);
+    repaint();
+}
+
+void CompressorDisplay::paintOverChildren (juce::Graphics& g)
+{
+    // Peak labels go above the knee curve and GR history while frozen
+    const auto area = getSpectrumArea().toFloat();
+    const int n = visualiserPost.getNumPoints();
+    visualiserPost.paintFrozenOverlay (g, area, postStyle(), [n] (int i)
+    {
+        return MathUtils::normalizedToFrequency ((float) i / (float) juce::jmax (1, n - 1));
+    });
 }
