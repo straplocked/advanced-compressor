@@ -11,39 +11,24 @@
 
 #pragma once
 
-#include <cmath>
+#include "../utils/CompressorMath.h"
 #include <algorithm>
 
-class AutoGainComputer
+// Static (program-independent) auto makeup gain, as in FabFilter Pro-C.
+// The makeup is derived from the transfer curve only, so it never "undoes"
+// the compression over time the way a level-following makeup does.
+// Makeup = half of the static gain reduction a 0 dBFS signal would receive,
+// limited by Range and by kMaxMakeupDB.
+namespace AutoGainComputer
 {
-public:
-    AutoGainComputer() = default;
+    constexpr float kReferenceLevelDB = 0.0f;
+    constexpr float kCompensationAmount = 0.5f;
+    constexpr float kMaxMakeupDB = 24.0f;
 
-    void prepare (double sampleRate)
+    inline float computeMakeupDB (float threshold, float ratio, float knee, float range)
     {
-        currentSampleRate = sampleRate;
-        reset();
+        float gr = CompressorMath::computeGainReduction (kReferenceLevelDB, threshold,
+                                                         std::max (ratio, 1.0f), knee, range);
+        return std::clamp (-gr * kCompensationAmount, 0.0f, kMaxMakeupDB);
     }
-
-    void reset()
-    {
-        smoothedGR = 0.0f;
-    }
-
-    // Feed current gain reduction (dB, negative) to track average
-    void pushGainReduction (float grDB)
-    {
-        float coeff = std::exp (-1.0f / (float)(0.5 * currentSampleRate));
-        smoothedGR = coeff * smoothedGR + (1.0f - coeff) * grDB;
-    }
-
-    // Returns makeup gain estimate in dB (positive)
-    float getAutoGainDB() const
-    {
-        return -smoothedGR * 0.5f;  // Compensate ~50% of average GR
-    }
-
-private:
-    double currentSampleRate = 44100.0;
-    float smoothedGR = 0.0f;
-};
+}

@@ -12,33 +12,41 @@
 #pragma once
 
 #include <juce_dsp/juce_dsp.h>
+#include <array>
 #include <memory>
 
+// Wraps juce::dsp::Oversampling for factors 1x..32x.
+// Every factor is built in prepare() so switching the factor from the audio
+// thread never allocates. Linear-phase FIR half-band filters with integer
+// latency are used so the oversampled wet path stays phase-aligned with the
+// (latency-compensated) dry path for mix and delta.
 class Oversampler
 {
 public:
+    static constexpr int kMaxFactorIndex = 5;   // 32x
+
     Oversampler() = default;
 
     void prepare (double sampleRate, int maxBlockSize, int numChannels);
     void reset();
 
-    void setFactor (int factorIndex);  // 0=1x, 1=2x, 2=4x, 3=8x, 4=16x, 5=32x
+    // 0=1x, 1=2x, 2=4x, 3=8x, 4=16x, 5=32x. Real-time safe.
+    void setFactor (int factorIndex);
 
-    juce::dsp::AudioBlock<float> upsample (juce::AudioBuffer<float>& buffer);
-    void downsample (juce::AudioBuffer<float>& buffer);
+    // Returns the upsampled block (or a view of `block` at 1x).
+    juce::dsp::AudioBlock<float> upsample (const juce::dsp::AudioBlock<float>& block);
+    void downsample (juce::dsp::AudioBlock<float>& block);
 
     int getLatencySamples() const;
-    double getUpsampledRate() const { return upsampledRate; }
+    int getMaxLatencySamples() const { return maxLatency; }
+    double getUpsampledRate() const { return baseSampleRate * factor; }
     int getFactor() const { return factor; }
+    int getFactorIndex() const { return factorIndex; }
 
 private:
-    void createOversampler (int maxBlockSize, int numChannels);
-
-    std::unique_ptr<juce::dsp::Oversampling<float>> oversampler;
+    std::array<std::unique_ptr<juce::dsp::Oversampling<float>>, kMaxFactorIndex + 1> stages;
     int factor = 1;
     int factorIndex = 0;
     double baseSampleRate = 44100.0;
-    double upsampledRate = 44100.0;
-    int maxBlock = 512;
-    int channels = 2;
+    int maxLatency = 0;
 };

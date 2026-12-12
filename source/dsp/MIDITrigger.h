@@ -27,6 +27,8 @@ public:
     void prepare (double sampleRate)
     {
         sr = sampleRate;
+        attackCoeffCached = std::exp (-1.0f / (float) (0.0005 * sr));
+        releaseCoeffCached = std::exp (-1.0f / (float) (0.05 * sr));
         reset();
     }
 
@@ -37,20 +39,28 @@ public:
     }
 
     // Process a block of MIDI messages and generate trigger envelope samples.
-    // Writes numSamples of trigger signal into the output buffer.
-    void processBlock (const juce::MidiBuffer& midiMessages, float* output, int numSamples)
+    // Writes numSamples of trigger signal into the output buffer. Only events in
+    // [startSample, startSample + numSamples) of midiMessages are consumed, so a
+    // host block can be rendered in several sub-blocks.
+    void processBlock (const juce::MidiBuffer& midiMessages, float* output, int numSamples,
+                       int startSample = 0)
     {
         // Attack: ~0.5ms for punchy trigger
-        float attackCoeff = std::exp (-1.0f / (float) (0.0005 * sr));
-        // Release: use the compressor's release (or a fixed ~50ms for snappy ducking)
-        float releaseCoeff = std::exp (-1.0f / (float) (0.05 * sr));
+        const float attackCoeff = attackCoeffCached;
+        // Release: fixed ~50ms for snappy ducking
+        const float releaseCoeff = releaseCoeffCached;
 
         int currentSample = 0;
 
         for (const auto metadata : midiMessages)
         {
+            int samplePos = metadata.samplePosition - startSample;
+            if (samplePos < 0)
+                continue;
+            if (samplePos >= numSamples)
+                break;
+
             auto msg = metadata.getMessage();
-            int samplePos = metadata.samplePosition;
 
             // Generate envelope up to this MIDI event
             for (; currentSample < samplePos && currentSample < numSamples; ++currentSample)
@@ -94,6 +104,8 @@ private:
     }
 
     double sr = 48000.0;
+    float attackCoeffCached = 0.0f;
+    float releaseCoeffCached = 0.0f;
     float envelopeLevel = 0.0f;
     float noteOnVelocity = 0.0f;
 };

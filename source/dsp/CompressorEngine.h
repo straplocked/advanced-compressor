@@ -21,6 +21,7 @@
 #include "AutoThreshold.h"
 #include "MIDITrigger.h"
 #include "HostSyncPulse.h"
+#include "DelayLine.h"
 #include "../parameters/CompressorParameterAttachment.h"
 #include "../metering/LevelMeterData.h"
 #include <vector>
@@ -35,6 +36,9 @@ public:
     void reset();
 
     void updateParameters (const CompressorParameters& params);
+
+    // Real-time safe for any block size: blocks longer than the prepared
+    // maximum are processed in sub-blocks.
     void process (juce::AudioBuffer<float>& buffer,
                   const juce::AudioBuffer<float>* sidechainBuffer,
                   const juce::MidiBuffer& midiMessages,
@@ -43,43 +47,64 @@ public:
     LevelMeterData& getMeterData() { return meterData; }
     float getCurrentGR() const;
 
+    // Total latency in samples at the host rate (lookahead + oversampling filters).
     int getLatencySamples() const;
+    int getMaxLatencySamples() const { return dryDelay.getMaxDelay(); }
+
+    // Auto gain (static, Pro-C style): makeup in dB for the current curve.
+    static float computeStaticAutoGainDB (float threshold, float ratio, float knee, float range, int style);
 
 private:
-    void applyInputGain (juce::AudioBuffer<float>& buffer);
-    void applyOutputGain (juce::AudioBuffer<float>& buffer);
-    void applyPan (juce::AudioBuffer<float>& buffer, float pan);
+    void processChunk (juce::AudioBuffer<float>& buffer,
+                       const juce::AudioBuffer<float>* sidechainBuffer,
+                       const juce::MidiBuffer& midiMessages,
+                       int midiOffset,
+                       juce::AudioPlayHead* playHead);
+
+    void prepareRateDependent (double processingRate);
+    void applyCoreParameters();
 
     double currentSampleRate = 44100.0;
+    double processingRate = 44100.0;  // sample rate the detector/envelope run at
     int currentBlockSize = 512;
+    int preparedChannels = 2;
+    int preparedFactorIndex = -1;
 
     // Per-channel compressor cores (L, R)
     std::array<CompressorCore, 2> cores;
     std::array<SidechainEQ, 2> sidechainEQ;
 
-    Oversampler oversampler;
-    AutoGainComputer autoGainComputer;
+    Oversampler oversampler;     // main signal
+    Oversampler scOversampler;   // external sidechain (same filters => same latency)
     std::array<CharacterProcessor, 2> characterProcessors;
     AutoThreshold autoThreshold;
     MIDITrigger midiTrigger;
     HostSyncPulse hostSyncPulse;
 
-    // Lookahead delay line
+    // Lookahead delay line (runs at the oversampled rate)
     std::vector<std::vector<float>> lookaheadBuffer;
     int lookaheadWritePos = 0;
-    int lookaheadSamples = 0;
+    int lookaheadSamples = 0;   // at host rate
 
-    // Dry buffer for mix
+    // Dry path, delayed by the total latency so mix/delta stay aligned
     juce::AudioBuffer<float> dryBuffer;
+    DelayLine dryDelay;
 
-    // Post-SC-EQ sidechain buffer for enhanced audition
+    // Post-SC-EQ sidechain buffer for enhanced audition (host rate)
     juce::AudioBuffer<float> scEQBuffer;
 
-    // MIDI trigger / host sync envelope buffer (mono)
+    // MIDI trigger / host sync envelope buffer (mono, host rate)
     std::vector<float> triggerBuffer;
+
+    // Smoothed gains (zipper-free automation)
+    juce::SmoothedValue<float> inGainL, inGainR, outGainL, outGainR, wetGainSm, mixSm;
 
     // Current parameters (cached)
     CompressorParameters cachedParams;
+    float effectiveThreshold = -20.0f;
+
+    // Applied gain change (after linking / M-S routing) for metering
+    float meterGRL = 0.0f, meterGRR = 0.0f;
 
     // Metering
     LevelMeterData meterData;

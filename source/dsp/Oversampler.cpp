@@ -10,70 +10,70 @@
  */
 
 #include "Oversampler.h"
+#include <cmath>
 
 void Oversampler::prepare (double sampleRate, int maxBlockSize, int numChannels)
 {
     baseSampleRate = sampleRate;
-    maxBlock = maxBlockSize;
-    channels = numChannels;
-    createOversampler (maxBlockSize, numChannels);
+    maxLatency = 0;
+
+    for (int idx = 1; idx <= kMaxFactorIndex; ++idx)
+    {
+        auto os = std::make_unique<juce::dsp::Oversampling<float>> (
+            (size_t) juce::jmax (1, numChannels), (size_t) idx,
+            juce::dsp::Oversampling<float>::filterHalfBandFIREquiripple,
+            true, true);   // max quality, integer latency
+        os->initProcessing ((size_t) juce::jmax (1, maxBlockSize));
+        maxLatency = juce::jmax (maxLatency, (int) std::lround (os->getLatencyInSamples()));
+        stages[(size_t) idx] = std::move (os);
+    }
+
+    factor = 1 << factorIndex;
 }
 
 void Oversampler::reset()
 {
-    if (oversampler)
-        oversampler->reset();
+    for (auto& s : stages)
+        if (s != nullptr)
+            s->reset();
 }
 
 void Oversampler::setFactor (int idx)
 {
+    idx = juce::jlimit (0, kMaxFactorIndex, idx);
     if (idx == factorIndex)
         return;
+
     factorIndex = idx;
-    factor = 1 << idx;  // 0->1, 1->2, 2->4
-    createOversampler (maxBlock, channels);
+    factor = 1 << idx;
+
+    // Start the newly selected filters from silence rather than stale history.
+    if (stages[(size_t) idx] != nullptr)
+        stages[(size_t) idx]->reset();
 }
 
-void Oversampler::createOversampler (int maxBlockSize, int numChannels)
+juce::dsp::AudioBlock<float> Oversampler::upsample (const juce::dsp::AudioBlock<float>& block)
 {
-    factor = 1 << factorIndex;
-    upsampledRate = baseSampleRate * factor;
+    auto* os = stages[(size_t) factorIndex].get();
+    if (factorIndex == 0 || os == nullptr)
+        return block;
 
-    if (factorIndex == 0)
-    {
-        oversampler.reset();
-        return;
-    }
-
-    oversampler = std::make_unique<juce::dsp::Oversampling<float>> (
-        numChannels, factorIndex,
-        juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR,
-        true);
-
-    oversampler->initProcessing ((size_t) maxBlockSize);
+    return os->processSamplesUp (block);
 }
 
-juce::dsp::AudioBlock<float> Oversampler::upsample (juce::AudioBuffer<float>& buffer)
+void Oversampler::downsample (juce::dsp::AudioBlock<float>& block)
 {
-    if (!oversampler || factorIndex == 0)
-        return juce::dsp::AudioBlock<float> (buffer);
-
-    juce::dsp::AudioBlock<float> inputBlock (buffer);
-    return oversampler->processSamplesUp (inputBlock);
-}
-
-void Oversampler::downsample (juce::AudioBuffer<float>& buffer)
-{
-    if (!oversampler || factorIndex == 0)
+    auto* os = stages[(size_t) factorIndex].get();
+    if (factorIndex == 0 || os == nullptr)
         return;
 
-    juce::dsp::AudioBlock<float> outputBlock (buffer);
-    oversampler->processSamplesDown (outputBlock);
+    os->processSamplesDown (block);
 }
 
 int Oversampler::getLatencySamples() const
 {
-    if (!oversampler || factorIndex == 0)
+    auto* os = stages[(size_t) factorIndex].get();
+    if (factorIndex == 0 || os == nullptr)
         return 0;
-    return (int) oversampler->getLatencyInSamples();
+    return (int) std::lround (os->getLatencyInSamples());
 }
