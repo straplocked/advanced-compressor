@@ -369,3 +369,31 @@ static GainComputerTests gainComputerTests;
 static EngineDSPTests engineDSPTests;
 static CharacterTests characterTests;
 static DelayLineTests delayLineTests;
+
+// Not part of the default run: ./AdvancedCompressorTests AdvancedCompressorBench
+class EngineBenchmark : public juce::UnitTest
+{
+public:
+    EngineBenchmark() : juce::UnitTest ("CPU per oversampling factor", "AdvancedCompressorBench") {}
+
+    void runTest() override
+    {
+        beginTest ("10 s stereo @ 48 kHz, 512-sample blocks, Clean + Tube");
+        juce::AudioBuffer<float> in (2, 480000);
+        int ph = 0;
+        fillSine (in, 220.0, kSR, 0.7f, ph);
+        for (int os = 0; os <= 5; ++os)
+        {
+            auto p = neutralParams();
+            p.threshold = -20.0f; p.ratio = 4.0f; p.lookaheadMs = 2.0f; p.charMode = 1; p.charDrive = 6.0f;
+            p.oversample = os;
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            auto out = runEngine (p, in, 512);
+            const auto ms = juce::Time::getMillisecondCounterHiRes() - t0;
+            logMessage (juce::String (1 << os) + "x: " + juce::String (ms / 100.0, 2) + " % of one core (realtime)");
+            expect (allFinite (out));
+        }
+    }
+};
+
+static EngineBenchmark engineBenchmark;

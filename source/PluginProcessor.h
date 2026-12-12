@@ -39,7 +39,11 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
+    // Delayed audio keeps coming out for the latency after the input stops.
+    double getTailLengthSeconds() const override
+    {
+        return getSampleRate() > 0.0 ? (double) getLatencySamples() / getSampleRate() : 0.0;
+    }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }

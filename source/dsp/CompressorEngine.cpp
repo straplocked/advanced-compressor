@@ -347,6 +347,9 @@ void CompressorEngine::processChunk (juce::AudioBuffer<float>& buffer,
     const float* scInR = useExternalSC ? (scOsBlock.getNumChannels() >= 2 ? scOsBlock.getChannelPointer (1) : scInL)
                                        : (osR != nullptr ? osR : osL);
 
+    // Meter shows the deepest gain change of the block (not just its last sample)
+    float blockGRL = 0.0f, blockGRR = 0.0f;
+
     const float stereoLink = (isMidMode || isSideMode) ? 0.0f : juce::jlimit (0.0f, 1.0f, cachedParams.stereoLink / 100.0f);
     const int laSamples = lookaheadSamples * factor;
     const int maxLA = (int) lookaheadBuffer[0].size();
@@ -417,9 +420,11 @@ void CompressorEngine::processChunk (juce::AudioBuffer<float>& buffer,
                 osR[i] *= gainR;
         }
 
-        meterGRL = grL;
-        meterGRR = grR;
+        if (std::abs (grL) > std::abs (blockGRL)) blockGRL = grL;
+        if (std::abs (grR) > std::abs (blockGRR)) blockGRR = grR;
     }
+    meterGRL = blockGRL;
+    meterGRR = blockGRR;
 
     if (needMS)
         MidSideProcessor::decode (osL, osR, osSamples);
