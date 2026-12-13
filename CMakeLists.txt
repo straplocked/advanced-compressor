@@ -26,6 +26,9 @@ include(cmake/PlatformDefaults.cmake)
 # JUCE
 add_subdirectory(JUCE)
 
+# Shared code for the Advanced plugins (fonts, UI helpers, analyzer)
+add_subdirectory(libs/pfs-core)
+
 # CLAP support
 set(CLAP_JUCE_EXTENSIONS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libs/clap-juce-extensions" CACHE STRING "")
 if(EXISTS "${CLAP_JUCE_EXTENSIONS_DIR}/CMakeLists.txt")
@@ -77,10 +80,6 @@ if(HAS_CLAP)
 endif()
 
 # --- Binary Data (fonts) ---
-juce_add_binary_data(AdvancedCompressorBinaryData SOURCES
-    resources/fonts/SpaceGrotesk-Regular.ttf
-    resources/fonts/Audiowide-Regular.ttf
-)
 
 # --- Source Files ---
 file(GLOB_RECURSE SourceFiles CONFIGURE_DEPENDS
@@ -93,7 +92,8 @@ target_include_directories(AdvancedCompressor PRIVATE "${CMAKE_CURRENT_SOURCE_DI
 # --- JUCE Module Dependencies ---
 target_link_libraries(AdvancedCompressor
     PRIVATE
-        AdvancedCompressorBinaryData
+        pfs_core
+        pfs_core_fonts
         juce::juce_audio_utils
         juce::juce_audio_processors
         juce::juce_dsp
@@ -119,7 +119,7 @@ target_compile_definitions(AdvancedCompressor
 
 # --- Fast math for DSP performance ---
 if(NOT MSVC)
-    target_compile_options(AdvancedCompressor PRIVATE -ffast-math)
+    target_compile_options(AdvancedCompressor PRIVATE -ffast-math -fno-finite-math-only)
 else()
     target_compile_options(AdvancedCompressor PRIVATE /fp:fast)
 endif()

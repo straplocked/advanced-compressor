@@ -9,10 +9,17 @@
  * (at your option) any later version.
  */
 
+#include <cmath>
 #include "BottomControlStrip.h"
 #include "../../PluginProcessor.h"
 #include "../LookAndFeel/ColourPalette.h"
-#include "../LookAndFeel/Fonts.h"
+#include <pfs_core/pfs_core.h>
+
+namespace
+{
+    juce::String formatOneDecimal (double v) { return pfs::ValueText::fixed (v, 1); }
+}
+
 
 BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
     : processor (p),
@@ -51,12 +58,12 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
 
         title.setText (text, juce::dontSendNotification);
         title.setJustificationType (juce::Justification::centred);
-        title.setFont (Fonts::getBody (10.0f));
+        title.setFont (pfs::Fonts::getBody (10.0f));
         title.setColour (juce::Label::textColourId, ColourPalette::textDim());
         parent.addAndMakeVisible (title);
 
         value.setJustificationType (juce::Justification::centred);
-        value.setFont (Fonts::getBody (11.0f));
+        value.setFont (pfs::Fonts::getMono (11.0f));
         value.setColour (juce::Label::textColourId, ColourPalette::axisText());
         parent.addAndMakeVisible (value);
     };
@@ -91,7 +98,7 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
     basicPanel.addAndMakeVisible (styleSelector);
     styleLabel.setText ("Style", juce::dontSendNotification);
     styleLabel.setJustificationType (juce::Justification::centred);
-    styleLabel.setFont (Fonts::getBody (10.0f));
+    styleLabel.setFont (pfs::Fonts::getBody (10.0f));
     styleLabel.setColour (juce::Label::textColourId, ColourPalette::textDim());
     basicPanel.addAndMakeVisible (styleLabel);
 
@@ -134,12 +141,12 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
 
         title.setText (text, juce::dontSendNotification);
         title.setJustificationType (juce::Justification::centred);
-        title.setFont (Fonts::getBody (10.0f));
+        title.setFont (pfs::Fonts::getBody (10.0f));
         title.setColour (juce::Label::textColourId, ColourPalette::textDim());
         parent.addAndMakeVisible (title);
 
         value.setJustificationType (juce::Justification::centred);
-        value.setFont (Fonts::getBody (11.0f));
+        value.setFont (pfs::Fonts::getMono (11.0f));
         value.setColour (juce::Label::textColourId, ColourPalette::axisText());
         parent.addAndMakeVisible (value);
     };
@@ -175,7 +182,7 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
     stereoModeSelector.setComponentID ("bottom.stereoMode");
     stereoModeLabel.setText ("Mode", juce::dontSendNotification);
     stereoModeLabel.setJustificationType (juce::Justification::centred);
-    stereoModeLabel.setFont (Fonts::getBody (10.0f));
+    stereoModeLabel.setFont (pfs::Fonts::getBody (10.0f));
     stereoModeLabel.setColour (juce::Label::textColourId, ColourPalette::textDim());
     advancedPanel.addAndMakeVisible (stereoModeSelector);
     advancedPanel.addAndMakeVisible (stereoModeLabel);
@@ -195,7 +202,7 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
     charModeSelector.setComponentID ("bottom.charMode");
     charModeLabel.setText ("Char", juce::dontSendNotification);
     charModeLabel.setJustificationType (juce::Justification::centredRight);
-    charModeLabel.setFont (Fonts::getBody (10.0f));
+    charModeLabel.setFont (pfs::Fonts::getBody (10.0f));
     charModeLabel.setColour (juce::Label::textColourId, ColourPalette::textDim());
     advancedPanel.addAndMakeVisible (charModeSelector);
     advancedPanel.addAndMakeVisible (charModeLabel);
@@ -220,7 +227,7 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
         addAndMakeVisible (combo);
         label.setText (text, juce::dontSendNotification);
         label.setJustificationType (juce::Justification::centredRight);
-        label.setFont (Fonts::getBody (11.0f));
+        label.setFont (pfs::Fonts::getBody (11.0f));
         label.setColour (juce::Label::textColourId, ColourPalette::axisText());
         addAndMakeVisible (label);
     };
@@ -313,28 +320,28 @@ void BottomControlStrip::setActiveTab (int tab)
 void BottomControlStrip::updateValueLabels()
 {
     // Basic tab
-    thresholdValue.setText (juce::String (thresholdSlider.getValue(), 1) + " dB", juce::dontSendNotification);
+    thresholdValue.setText (formatOneDecimal (thresholdSlider.getValue()) + " dB", juce::dontSendNotification);
 
     auto ratio = ratioSlider.getValue();
     if (ratio >= 100.0)
         ratioValue.setText ("Inf:1", juce::dontSendNotification);
     else
-        ratioValue.setText (juce::String (ratio, 1) + ":1", juce::dontSendNotification);
+        ratioValue.setText (formatOneDecimal (ratio) + ":1", juce::dontSendNotification);
 
-    attackValue.setText (juce::String (attackSlider.getValue(), 1) + " ms", juce::dontSendNotification);
+    attackValue.setText (formatOneDecimal (attackSlider.getValue()) + " ms", juce::dontSendNotification);
     releaseValue.setText (juce::String (releaseSlider.getValue(), 0) + " ms", juce::dontSendNotification);
     mixValue.setText (juce::String ((int) mixSlider.getValue()) + "%", juce::dontSendNotification);
-    outputGainValue.setText (juce::String (outputGainSlider.getValue(), 1) + " dB", juce::dontSendNotification);
+    outputGainValue.setText (formatOneDecimal (outputGainSlider.getValue()) + " dB", juce::dontSendNotification);
 
     // Advanced tab
-    kneeValue.setText (juce::String (kneeSlider.getValue(), 1) + " dB", juce::dontSendNotification);
-    rangeValue.setText (juce::String (rangeSlider.getValue(), 1) + " dB", juce::dontSendNotification);
-    holdValue.setText (juce::String (holdSlider.getValue(), 1) + " ms", juce::dontSendNotification);
-    lookaheadValue.setText (juce::String (lookaheadSlider.getValue(), 1) + " ms", juce::dontSendNotification);
-    wetGainValue.setText (juce::String (wetGainSlider.getValue(), 1) + " dB", juce::dontSendNotification);
+    kneeValue.setText (formatOneDecimal (kneeSlider.getValue()) + " dB", juce::dontSendNotification);
+    rangeValue.setText (formatOneDecimal (rangeSlider.getValue()) + " dB", juce::dontSendNotification);
+    holdValue.setText (formatOneDecimal (holdSlider.getValue()) + " ms", juce::dontSendNotification);
+    lookaheadValue.setText (formatOneDecimal (lookaheadSlider.getValue()) + " ms", juce::dontSendNotification);
+    wetGainValue.setText (formatOneDecimal (wetGainSlider.getValue()) + " dB", juce::dontSendNotification);
     stereoLinkValue.setText (juce::String ((int) stereoLinkSlider.getValue()) + "%", juce::dontSendNotification);
-    inputGainValue.setText (juce::String (inputGainSlider.getValue(), 1) + " dB", juce::dontSendNotification);
-    charDriveValue.setText (juce::String (charDriveSlider.getValue(), 1) + " dB", juce::dontSendNotification);
+    inputGainValue.setText (formatOneDecimal (inputGainSlider.getValue()) + " dB", juce::dontSendNotification);
+    charDriveValue.setText (formatOneDecimal (charDriveSlider.getValue()) + " dB", juce::dontSendNotification);
 }
 
 void BottomControlStrip::paint (juce::Graphics& g)
@@ -447,7 +454,7 @@ void BottomControlStrip::resized()
         auto area = advancedPanel.getLocalBounds();
         auto knobArea = area.reduced (0, 3);
         int compactKnobW = 52;
-        int modeW = 48;
+        int modeW = 72;   // wide enough for "Normal" / "Bright" at the UI font size
         int advKnobContentW = compactKnobW * 8 + modeW * 2 + 6 * 2;
         auto knobRow = knobArea.withSizeKeepingCentre (advKnobContentW, knobArea.getHeight());
 
@@ -475,7 +482,7 @@ void BottomControlStrip::resized()
         {
             auto modeCol = knobRow.removeFromLeft (modeW);
             auto modeKnobH = modeCol.getHeight() - 28;
-            stereoModeSelector.setBounds (modeCol.removeFromTop (14 + modeKnobH).reduced (0, modeKnobH / 4 + 7));
+            stereoModeSelector.setBounds (modeCol.removeFromTop (14 + modeKnobH).withSizeKeepingCentre (modeW - 6, 22));
             stereoModeLabel.setBounds (modeCol);
         }
 
@@ -488,7 +495,7 @@ void BottomControlStrip::resized()
         {
             auto charCol = knobRow.removeFromLeft (modeW);
             auto charKnobH = charCol.getHeight() - 28;
-            charModeSelector.setBounds (charCol.removeFromTop (14 + charKnobH).reduced (0, charKnobH / 4 + 7));
+            charModeSelector.setBounds (charCol.removeFromTop (14 + charKnobH).withSizeKeepingCentre (modeW - 6, 22));
             charModeLabel.setBounds (charCol);
         }
     }
@@ -500,8 +507,8 @@ void BottomControlStrip::resized()
     {
         int comboH = 22;
         int btnH = 22;
-        // OS(24+58) + Auto Thr(68) + Meter(40+62) + MIDI Trg(68) + Pre(38) + gaps(14*4)
-        int utilityContentW = 24 + 58 + 14 + 68 + 14 + 40 + 62 + 14 + 68 + 14 + 38;
+        // OS(24+58) + Auto Thr(68) + Meter(40+70) + MIDI Trg(68) + Pre(38) + gaps(14*4)
+        int utilityContentW = 24 + 58 + 14 + 68 + 14 + 40 + 70 + 14 + 68 + 14 + 38;
         auto utilRow = utilityStrip.withSizeKeepingCentre (utilityContentW, utilityStrip.getHeight());
 
         // Oversample
@@ -519,7 +526,7 @@ void BottomControlStrip::resized()
         // Meter Scale
         auto mlbl = utilRow.removeFromLeft (40);
         meterScaleLabel.setBounds (mlbl.withHeight (comboH).withCentre (mlbl.getCentre()));
-        auto mArea = utilRow.removeFromLeft (62);
+        auto mArea = utilRow.removeFromLeft (70);
         meterScaleSelector.setBounds (mArea.withHeight (comboH).withCentre (mArea.getCentre()));
         utilRow.removeFromLeft (14);
 

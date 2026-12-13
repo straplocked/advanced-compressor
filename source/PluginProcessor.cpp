@@ -111,7 +111,8 @@ void AdvancedCompressorProcessor::processBlock (juce::AudioBuffer<float>& buffer
     auto mainBuffer = getBusBuffer (buffer, true, 0);
 
     // Pre-compressor spectrum
-    bool analyzerOn = params.analyzerOn;
+    // Analyzer FFTs only run while an editor is open (no CPU for closed instances).
+    bool analyzerOn = params.analyzerOn && isEditorOpen();
     if (analyzerOn && params.analyzerPre)
         fftProcessorPre.pushSamples (mainBuffer, mainBuffer.getNumSamples());
 

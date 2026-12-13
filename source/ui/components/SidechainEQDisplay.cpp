@@ -14,7 +14,7 @@
 #include "../../utils/Constants.h"
 #include "../../utils/FrequencyUtils.h"
 #include "../LookAndFeel/ColourPalette.h"
-#include "../LookAndFeel/Fonts.h"
+#include <pfs_core/pfs_core.h>
 #include "../../dsp/FilterTypes.h"
 
 // Butterworth Q values — must mirror SidechainEQ exactly
@@ -334,7 +334,7 @@ void SidechainEQDisplay::paint (juce::Graphics& g)
     }
 
     // Bottom-edge frequency labels
-    g.setFont (Fonts::getBody (9.0f));
+    g.setFont (pfs::Fonts::getBody (9.0f));
     g.setColour (ColourPalette::axisText().withAlpha (0.5f));
     for (float freq : { 100.0f, 1000.0f, 10000.0f })
     {

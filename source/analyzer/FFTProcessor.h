@@ -12,7 +12,7 @@
 #pragma once
 
 #include <juce_dsp/juce_dsp.h>
-#include "TripleBuffer.h"
+#include <pfs_core/pfs_core.h>
 #include "../utils/Constants.h"
 #include <vector>
 
@@ -25,8 +25,8 @@ public:
     void reset();
     void pushSamples (const juce::AudioBuffer<float>& buffer, int numSamples);
 
-    TripleBuffer<float>& getMagnitudeBuffer() { return magnitudeBuffer; }
-    const TripleBuffer<float>& getMagnitudeBuffer() const { return magnitudeBuffer; }
+    pfs::TripleBuffer<float>& getMagnitudeBuffer() { return magnitudeBuffer; }
+    const pfs::TripleBuffer<float>& getMagnitudeBuffer() const { return magnitudeBuffer; }
 
     int getNumBins() const { return fftSize / 2 + 1; }
     double getSampleRate() const { return currentSampleRate; }
@@ -47,6 +47,6 @@ private:
     std::vector<float> ringBuffer;
     int ringWritePos = 0;
     std::vector<float> fftData;
-    TripleBuffer<float> magnitudeBuffer;
+    pfs::TripleBuffer<float> magnitudeBuffer;
     double currentSampleRate = 44100.0;
 };
