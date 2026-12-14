@@ -38,10 +38,16 @@ AdvancedCompressorEditor::AdvancedCompressorEditor (AdvancedCompressorProcessor&
     setSize (Constants::kDefaultEditorWidth, Constants::kDefaultEditorHeight);
     setResizable (true, true);
     setResizeLimits (860, 495, 1800, 1350);
+
+    // Paint the whole editor through OpenGL (GPU) instead of the CPU
+    // software renderer. ADVANCED_COMPRESSOR_DISABLE_OPENGL=1 forces software; if GL
+    // fails to start, it falls back to software by itself.
+    gpuRendering.attach ( *this, "ADVANCED_COMPRESSOR_DISABLE_OPENGL", ColourPalette::background() );
 }
 
 AdvancedCompressorEditor::~AdvancedCompressorEditor()
 {
+    gpuRendering.detach();
     static_cast<AdvancedCompressorProcessor&> (processor).editorClosed();
     setLookAndFeel (nullptr);
 }
