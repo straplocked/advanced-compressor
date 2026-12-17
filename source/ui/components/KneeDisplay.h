@@ -51,4 +51,19 @@ private:
 
     static constexpr float displayMinDB = -60.0f;
     static constexpr float displayMaxDB = 0.0f;
-};
+struct CurveKey
+    {
+        float threshold = 0, ratio = 0, knee = 0, range = 0;
+        int style = -1;
+        juce::Rectangle<float> bounds;
+        bool operator== (const CurveKey& o) const
+        {
+            return juce::exactlyEqual (threshold, o.threshold) && juce::exactlyEqual (ratio, o.ratio)
+                && juce::exactlyEqual (knee, o.knee) && juce::exactlyEqual (range, o.range)
+                && style == o.style && bounds == o.bounds;
+        }
+    };
+    CurveKey cachedCurveKey;
+    juce::Path cachedCurve, cachedStroke;
+
+    };
