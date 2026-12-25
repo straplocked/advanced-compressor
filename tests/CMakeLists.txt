@@ -5,6 +5,7 @@ add_executable(AdvancedCompressorTests
     DSPTests.cpp
     ProcessorTests.cpp
     ConformanceTests.cpp
+    FeatureTests.cpp
     LatencyTransitionTests.cpp
     AutoReleaseTests.cpp
     AutomationTests.cpp
@@ -30,3 +31,12 @@ target_link_libraries(AdvancedCompressorTests
 target_compile_definitions(AdvancedCompressorTests PRIVATE JUCE_UNIT_TESTS=1)
 
 add_test(NAME AdvancedCompressorTests COMMAND AdvancedCompressorTests)
+
+# Documentation screenshot host: opens the real editor in a window and runs the
+# processor on a synthetic loop. Not a test; used by tools/capture_screenshots.sh.
+add_executable(AdvancedCompressorDocShotHost DocShotHost.cpp)
+target_include_directories(AdvancedCompressorDocShotHost PRIVATE
+    $<TARGET_PROPERTY:AdvancedCompressor,INCLUDE_DIRECTORIES>)
+target_compile_definitions(AdvancedCompressorDocShotHost PRIVATE
+    $<TARGET_PROPERTY:AdvancedCompressor,COMPILE_DEFINITIONS>)
+target_link_libraries(AdvancedCompressorDocShotHost PRIVATE AdvancedCompressor)

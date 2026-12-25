@@ -12,7 +12,7 @@ Advanced Compressor follows the same architecture as Advanced EQ: a JUCE `AudioP
 │                                                     │
 │  ┌─────────────────────┐  ┌──────────────────────┐  │
 │  │  APVTS              │  │  CompressorParam-    │  │
-│  │  (51 parameters)    │──│  Attachment          │  │
+│  │  (87 parameters)    │──│  Attachment          │  │
 │  │                     │  │  (atomic<float>*)    │  │
 │  └─────────────────────┘  └──────────────────────┘  │
 │                                      │              │
@@ -48,7 +48,7 @@ Advanced Compressor follows the same architecture as Advanced EQ: a JUCE `AudioP
 │  │  └──────┴──────────┴──────────┴──────┘      │    │
 │  │  [Spectrum backdrop underneath]             │    │
 │  ├─────────────────────────────────────────────┤    │
-│  │  BottomControlStrip (110 px)                │    │
+│  │  BottomControlStrip (tabs)                 │    │
 │  │  Knobs: Thresh|Ratio|Knee|Range|Atk|Rel|    │    │
 │  │  Hold|Mix|WetGain|Link | SC Panel           │    │
 │  └─────────────────────────────────────────────┘    │
@@ -97,13 +97,14 @@ PluginProcessor
   │     │     ├── LevelDetector
   │     │     ├── GainComputer
   │     │     └── EnvelopeFollower
-  │     ├── SidechainEQ (x2)
-  │     │     └── SVFFilter (x3: LC, Band, HC)
+  │     ├── CompressorCore (x4, upper two TTM bands) + ThreeBandSplitter
+  │     ├── SidechainEQ (6 bands of any shape)
+  │     ├── AutoThreshold, MIDITrigger, HostSyncPulse
   │     ├── Oversampler
   │     ├── AutoGainComputer
   │     ├── MidSideProcessor
   │     └── LevelMeterData
-  ├── FFTProcessor (x2, pre/post)
+  ├── FFTProcessor (x3, pre/post/trigger)
   ├── CompressorParameterAttachment
   └── PresetManager
 
@@ -116,7 +117,9 @@ PluginEditor
   │     └── SpectrumAnalyzer (x2)
   ├── BottomControlStrip
   │     ├── SidechainPanel
+  │     │     └── SidechainEQDisplay
   │     └── SidechainMeterRing
+  ├── CompactMeters
   └── AdvancedCompressorLookAndFeel
 ```
 
@@ -128,7 +131,7 @@ Plugin state is saved/restored as XML via APVTS:
 <AdvancedCompressorState>
   <PARAM id="threshold" value="-20.0"/>
   <PARAM id="ratio" value="4.0"/>
-  <!-- ... all 51 parameters ... -->
+  <!-- ... all 87 parameters ... -->
 </AdvancedCompressorState>
 ```
 

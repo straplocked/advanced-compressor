@@ -13,6 +13,19 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "ParameterIDs.h"
+#include "../dsp/SidechainEQ.h"
+#include "../utils/Constants.h"
+#include <array>
+
+inline std::array<SidechainBand, SidechainEQ::kNumBands> defaultSidechainBands()
+{
+    return { { { false, 20.0f,    0.0f, 1.0f,    1, SidechainBand::LowCut,    0 },
+               { false, 200.0f,   0.0f, 0.7071f, 1, SidechainBand::LowShelf,  0 },
+               { true,  1000.0f,  0.0f, 1.0f,    1, SidechainBand::Bell,      0 },
+               { true,  3000.0f,  0.0f, 1.0f,    1, SidechainBand::Bell,      0 },
+               { false, 8000.0f,  0.0f, 0.7071f, 1, SidechainBand::HighShelf, 0 },
+               { false, 20000.0f, 0.0f, 1.0f,    1, SidechainBand::HighCut,   0 } } };
+}
 
 struct CompressorParameters
 {
@@ -24,6 +37,7 @@ struct CompressorParameters
     float releaseMs   = 100.0f;
     float holdMs      = 0.0f;
     float lookaheadMs = 0.0f;
+    int   lookaheadMax = 0;       // getMaxLookaheadNames(): 0 = latency follows the knob
     bool  autoRelease = false;
     int   style       = 0;
 
@@ -34,39 +48,31 @@ struct CompressorParameters
     float wetGain     = 0.0f;
     bool  autoGain    = false;
     float mix         = 100.0f;
+    float dryGain     = Constants::kMinDryGain;   // off
+    float wetPan      = 0.0f;
+    bool  wetPanLR    = false;    // false: M/S
 
     bool  scExternal  = false;
     bool  scAudition  = false;
     bool  delta       = false;
     int   charMode    = 0;
     float charDrive   = 0.0f;
+    bool  charPre     = false;
     bool  autoThresh  = false;
-    float scLCFreq    = 20.0f;
-    bool  scLCOn      = false;
-    int   scLCSlope   = 1;     // 0=6, 1=12, 2=24, 3=48, 4=96 dB/oct
-    float scLSFreq    = 200.0f;
-    float scLSGain    = 0.0f;
-    bool  scLSOn      = false;
-    float scBandFreq  = 1000.0f;
-    float scBandGain  = 0.0f;
-    float scBandQ     = 1.0f;
-    float scBand2Freq = 3000.0f;
-    float scBand2Gain = 0.0f;
-    float scBand2Q    = 1.0f;
-    float scHSFreq    = 8000.0f;
-    float scHSGain    = 0.0f;
-    bool  scHSOn      = false;
-    float scHCFreq    = 20000.0f;
-    bool  scHCOn      = false;
-    int   scHCSlope   = 1;
+    std::array<SidechainBand, SidechainEQ::kNumBands> scBands = defaultSidechainBands();
+    float scLevel     = 0.0f;
+    bool  trigAudition = false;
 
     float stereoLink  = 100.0f;
     int   stereoMode  = 0;
+    float msAmount    = 100.0f;   // M/S modes: how much the other channel is left alone
 
     bool  midiTrigger = false;
     bool  hostSync    = false;
     int   syncDiv     = 2;   // default 1/4
     int   syncShape   = 0;   // default Square
+    float syncSpeed   = 100.0f;
+    float syncLength  = 50.0f;
 
     bool  analyzerOn  = true;
     bool  analyzerPre = false;
@@ -107,24 +113,23 @@ public:
         rawCharMode    = apvts.getRawParameterValue (ParamIDs::kCharMode);
         rawCharDrive   = apvts.getRawParameterValue (ParamIDs::kCharDrive);
         rawAutoThresh  = apvts.getRawParameterValue (ParamIDs::kAutoThresh);
-        rawSCLCFreq    = apvts.getRawParameterValue (ParamIDs::kSCLCFreq);
-        rawSCLCOn      = apvts.getRawParameterValue (ParamIDs::kSCLCOn);
-        rawSCLCSlope   = apvts.getRawParameterValue (ParamIDs::kSCLCSlope);
-        rawSCLSFreq    = apvts.getRawParameterValue (ParamIDs::kSCLSFreq);
-        rawSCLSGain    = apvts.getRawParameterValue (ParamIDs::kSCLSGain);
-        rawSCLSOn      = apvts.getRawParameterValue (ParamIDs::kSCLSOn);
-        rawSCBandFreq  = apvts.getRawParameterValue (ParamIDs::kSCBandFreq);
-        rawSCBandGain  = apvts.getRawParameterValue (ParamIDs::kSCBandGain);
-        rawSCBandQ     = apvts.getRawParameterValue (ParamIDs::kSCBandQ);
-        rawSCBand2Freq = apvts.getRawParameterValue (ParamIDs::kSCBand2Freq);
-        rawSCBand2Gain = apvts.getRawParameterValue (ParamIDs::kSCBand2Gain);
-        rawSCBand2Q    = apvts.getRawParameterValue (ParamIDs::kSCBand2Q);
-        rawSCHSFreq    = apvts.getRawParameterValue (ParamIDs::kSCHSFreq);
-        rawSCHSGain    = apvts.getRawParameterValue (ParamIDs::kSCHSGain);
-        rawSCHSOn      = apvts.getRawParameterValue (ParamIDs::kSCHSOn);
-        rawSCHCFreq    = apvts.getRawParameterValue (ParamIDs::kSCHCFreq);
-        rawSCHCOn      = apvts.getRawParameterValue (ParamIDs::kSCHCOn);
-        rawSCHCSlope   = apvts.getRawParameterValue (ParamIDs::kSCHCSlope);
+        for (size_t i = 0; i < rawBands.size(); ++i)
+        {
+            const auto& ids = ParamIDs::kSidechainBands[i];
+            const char* names[] = { ids.on, ids.freq, ids.gain, ids.q, ids.slope, ids.shape, ids.channel };
+            for (size_t k = 0; k < rawBands[i].size(); ++k)
+                rawBands[i][k] = apvts.getRawParameterValue (names[k]);
+        }
+        rawSCLevel      = apvts.getRawParameterValue (ParamIDs::kSCLevel);
+        rawTrigAudition = apvts.getRawParameterValue (ParamIDs::kTrigAudition);
+        rawMSAmount     = apvts.getRawParameterValue (ParamIDs::kMSAmount);
+        rawSyncSpeed    = apvts.getRawParameterValue (ParamIDs::kSyncSpeed);
+        rawSyncLength   = apvts.getRawParameterValue (ParamIDs::kSyncLength);
+        rawDryGain      = apvts.getRawParameterValue (ParamIDs::kDryGain);
+        rawWetPan       = apvts.getRawParameterValue (ParamIDs::kWetPan);
+        rawWetPanMode   = apvts.getRawParameterValue (ParamIDs::kWetPanMode);
+        rawCharRoute    = apvts.getRawParameterValue (ParamIDs::kCharRoute);
+        rawLookaheadMax = apvts.getRawParameterValue (ParamIDs::kLookaheadMax);
 
         rawStereoLink  = apvts.getRawParameterValue (ParamIDs::kStereoLink);
         rawStereoMode  = apvts.getRawParameterValue (ParamIDs::kStereoMode);
@@ -169,24 +174,22 @@ public:
         p.charMode    = (int) rawCharMode->load();
         p.charDrive   = rawCharDrive->load();
         p.autoThresh  = rawAutoThresh->load() >= 0.5f;
-        p.scLCFreq    = rawSCLCFreq->load();
-        p.scLCOn      = rawSCLCOn->load() >= 0.5f;
-        p.scLCSlope   = (int) rawSCLCSlope->load();
-        p.scLSFreq    = rawSCLSFreq->load();
-        p.scLSGain    = rawSCLSGain->load();
-        p.scLSOn      = rawSCLSOn->load() >= 0.5f;
-        p.scBandFreq  = rawSCBandFreq->load();
-        p.scBandGain  = rawSCBandGain->load();
-        p.scBandQ     = rawSCBandQ->load();
-        p.scBand2Freq = rawSCBand2Freq->load();
-        p.scBand2Gain = rawSCBand2Gain->load();
-        p.scBand2Q    = rawSCBand2Q->load();
-        p.scHSFreq    = rawSCHSFreq->load();
-        p.scHSGain    = rawSCHSGain->load();
-        p.scHSOn      = rawSCHSOn->load() >= 0.5f;
-        p.scHCFreq    = rawSCHCFreq->load();
-        p.scHCOn      = rawSCHCOn->load() >= 0.5f;
-        p.scHCSlope   = (int) rawSCHCSlope->load();
+        for (size_t i = 0; i < rawBands.size(); ++i)
+        {
+            const auto& raw = rawBands[i];
+            p.scBands[i] = { raw[0]->load() >= 0.5f, raw[1]->load(), raw[2]->load(), raw[3]->load(),
+                             (int) raw[4]->load(), (int) raw[5]->load(), (int) raw[6]->load() };
+        }
+        p.scLevel      = rawSCLevel->load();
+        p.trigAudition = rawTrigAudition->load() >= 0.5f;
+        p.msAmount     = rawMSAmount->load();
+        p.syncSpeed    = rawSyncSpeed->load();
+        p.syncLength   = rawSyncLength->load();
+        p.dryGain      = rawDryGain->load();
+        p.wetPan       = rawWetPan->load();
+        p.wetPanLR     = rawWetPanMode->load() >= 0.5f;
+        p.charPre      = rawCharRoute->load() >= 0.5f;
+        p.lookaheadMax = (int) rawLookaheadMax->load();
 
         p.stereoLink  = rawStereoLink->load();
         p.stereoMode  = (int) rawStereoMode->load();
@@ -230,24 +233,17 @@ private:
     std::atomic<float>* rawCharMode    = nullptr;
     std::atomic<float>* rawCharDrive   = nullptr;
     std::atomic<float>* rawAutoThresh  = nullptr;
-    std::atomic<float>* rawSCLCFreq    = nullptr;
-    std::atomic<float>* rawSCLCOn      = nullptr;
-    std::atomic<float>* rawSCLCSlope   = nullptr;
-    std::atomic<float>* rawSCLSFreq    = nullptr;
-    std::atomic<float>* rawSCLSGain    = nullptr;
-    std::atomic<float>* rawSCLSOn      = nullptr;
-    std::atomic<float>* rawSCBandFreq  = nullptr;
-    std::atomic<float>* rawSCBandGain  = nullptr;
-    std::atomic<float>* rawSCBandQ     = nullptr;
-    std::atomic<float>* rawSCBand2Freq = nullptr;
-    std::atomic<float>* rawSCBand2Gain = nullptr;
-    std::atomic<float>* rawSCBand2Q    = nullptr;
-    std::atomic<float>* rawSCHSFreq    = nullptr;
-    std::atomic<float>* rawSCHSGain    = nullptr;
-    std::atomic<float>* rawSCHSOn      = nullptr;
-    std::atomic<float>* rawSCHCFreq    = nullptr;
-    std::atomic<float>* rawSCHCOn      = nullptr;
-    std::atomic<float>* rawSCHCSlope   = nullptr;
+    std::array<std::array<std::atomic<float>*, 7>, SidechainEQ::kNumBands> rawBands {};
+    std::atomic<float>* rawSCLevel      = nullptr;
+    std::atomic<float>* rawTrigAudition = nullptr;
+    std::atomic<float>* rawMSAmount     = nullptr;
+    std::atomic<float>* rawSyncSpeed    = nullptr;
+    std::atomic<float>* rawSyncLength   = nullptr;
+    std::atomic<float>* rawDryGain      = nullptr;
+    std::atomic<float>* rawWetPan       = nullptr;
+    std::atomic<float>* rawWetPanMode   = nullptr;
+    std::atomic<float>* rawCharRoute    = nullptr;
+    std::atomic<float>* rawLookaheadMax = nullptr;
 
     std::atomic<float>* rawStereoLink  = nullptr;
     std::atomic<float>* rawStereoMode  = nullptr;

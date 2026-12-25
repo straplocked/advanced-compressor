@@ -29,7 +29,7 @@ void LevelMeterComponent::setPeakHold (float lp, float rp)
 
 float LevelMeterComponent::levelToY (float dB, float meterHeight) const
 {
-    float normalized = (dB - Constants::kMeterMinDB) / (Constants::kMeterMaxDB - Constants::kMeterMinDB);
+    float normalized = (dB - minDB) / (Constants::kMeterMaxDB - minDB);
     return meterHeight * (1.0f - juce::jlimit (0.0f, 1.0f, normalized));
 }
 
@@ -68,7 +68,7 @@ void LevelMeterComponent::paint (juce::Graphics& g)
         g.fillRect (x, meterTop + meterY, meterWidth, h - meterY);
 
         // Peak hold indicator
-        if (peak > Constants::kMeterMinDB + 1.0f)
+        if (peak > minDB + 1.0f)
         {
             float peakY = levelToY (peak, h);
             g.setColour (ColourPalette::textBright());

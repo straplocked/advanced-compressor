@@ -57,6 +57,8 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
     void updateTrackProperties (const TrackProperties& properties) override { trackLink.setTrackProperties (properties); }
 
+    juce::AudioProcessorParameter* getBypassParameter() const override { return apvts.getParameter (ParamIDs::kBypass); }
+
     pfs::TrackLink& getTrackLink() { return trackLink; }
 
     juce::AudioProcessorValueTreeState& getAPVTS() { return apvts; }
@@ -69,6 +71,7 @@ public:
 
     FFTProcessor& getFFTProcessorPre()  { return fftProcessorPre; }
     FFTProcessor& getFFTProcessorPost() { return fftProcessorPost; }
+    FFTProcessor& getFFTProcessorTrigger() { return fftProcessorTrigger; }
     PresetManager& getPresetManager()   { return presetManager; }
     CompressorParameterAttachment& getParameterAttachment() { return paramAttachment; }
     juce::UndoManager& getUndoManager() { return undoManager; }
@@ -77,8 +80,12 @@ public:
     // A/B comparison
     bool isStateA() const { return currentIsA; }
     void toggleAB();
-    void copyAtoB();
-    void copyBtoA();
+    /** Copies the state you hear to the other slot. */
+    void copyToOtherSlot();
+
+    /** Editor size, kept with the session (0 = never set). */
+    juce::Point<int> getEditorSize() const { return { editorWidth.load(), editorHeight.load() }; }
+    void setEditorSize (int w, int h) { editorWidth = w; editorHeight = h; }
 
 private:
     void process (juce::AudioBuffer<float>&, juce::MidiBuffer&, bool bypassed);
@@ -98,6 +105,9 @@ private:
     std::atomic<int> openEditorCount { 0 };
     FFTProcessor fftProcessorPre;
     FFTProcessor fftProcessorPost;
+    FFTProcessor fftProcessorTrigger;       // what the detector hears
+    std::atomic<int> editorWidth { 0 }, editorHeight { 0 };
+    std::atomic<float>* rawBypass = nullptr;
 
     // Undo history of user edits only (gestures and preset loads), never
     // host automation or MIDI CC. Created in the constructor body, after the

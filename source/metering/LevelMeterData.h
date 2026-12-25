@@ -20,10 +20,10 @@
 
 struct MeterFrame
 {
-    float inputL = Constants::kMeterMinDB;
-    float inputR = Constants::kMeterMinDB;
-    float outputL = Constants::kMeterMinDB;
-    float outputR = Constants::kMeterMinDB;
+    float inputL = Constants::kMeterSilenceDB;
+    float inputR = Constants::kMeterSilenceDB;
+    float outputL = Constants::kMeterSilenceDB;
+    float outputR = Constants::kMeterSilenceDB;
     float grL = 0.0f;
     float grR = 0.0f;
     float momentaryLUFS = -100.0f;

@@ -47,6 +47,21 @@ namespace
                 return t.startsWithChar ('-') && ! t.containsAnyOf ("123456789") ? t.substring (1) : t;
             });
     }
+
+    /** Dry gain: the bottom of the range is off. */
+    juce::AudioParameterFloatAttributes dryGainAttributes()
+    {
+        return juce::AudioParameterFloatAttributes()
+            .withLabel ("dB")
+            .withStringFromValueFunction ([] (float db, int)
+            {
+                return db <= Constants::kMinDryGain ? juce::String ("-inf") : juce::String (db, 1);
+            })
+            .withValueFromStringFunction ([] (const juce::String& text)
+            {
+                return text.containsIgnoreCase ("inf") ? Constants::kMinDryGain : text.getFloatValue();
+            });
+    }
 }
 
 namespace ParameterLayout
@@ -379,6 +394,57 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         juce::ParameterID { ParamIDs::kAutoRelease, 1 },
         "Auto Release",
         false));
+
+    // ---- Pro-C 3 parity: appended, and every default leaves old sessions as they were ----
+
+    auto addFloat = [&layout] (const char* id, const juce::String& name, juce::NormalisableRange<float> range,
+                               float def, juce::AudioParameterFloatAttributes attributes = {})
+    {
+        layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { id, 1 }, name, range, def, attributes));
+    };
+    auto addBool = [&layout] (const char* id, const juce::String& name, bool def)
+    {
+        layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { id, 1 }, name, def));
+    };
+    auto addChoice = [&layout] (const char* id, const juce::String& name, const juce::StringArray& items, int def)
+    {
+        layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { id, 1 }, name, items, def));
+    };
+
+    addBool (ParamIDs::kBypass, "Bypass", false);
+    addFloat (ParamIDs::kSCLevel, "SC Level", { -Constants::kMaxSCLevel, Constants::kMaxSCLevel, 0.1f }, 0.0f, scGainAttributes());
+    addBool (ParamIDs::kTrigAudition, "Audition Triggering", false);
+    addFloat (ParamIDs::kDryGain, "Dry Gain", { Constants::kMinDryGain, Constants::kMaxGainDB, 0.1f, 1.6f },
+              Constants::kMinDryGain, dryGainAttributes());
+    addFloat (ParamIDs::kWetPan, "Wet Pan", { -1.0f, 1.0f, 0.01f }, 0.0f);
+    addChoice (ParamIDs::kWetPanMode, "Wet Pan Mode", ParamIDs::getWetPanModeNames(), 0);
+    addChoice (ParamIDs::kCharRoute, "Character Routing", ParamIDs::getCharacterRouteNames(), 0);
+    addChoice (ParamIDs::kLookaheadMax, "Maximum Lookahead", ParamIDs::getMaxLookaheadNames(), 0);
+    addFloat (ParamIDs::kMSAmount, "M/S Amount", { 0.0f, 100.0f, 0.1f }, 100.0f);
+    addFloat (ParamIDs::kSyncSpeed, "Sync Speed", { 50.0f, 200.0f, 0.1f, 0.63f }, 100.0f);
+    addFloat (ParamIDs::kSyncLength, "Sync Length", { 1.0f, 100.0f, 0.1f }, 50.0f);
+
+    // What the sidechain EQ bands did not have yet
+    auto isOld = [] (const char* id)
+    {
+        for (auto* old : { ParamIDs::kSCLCOn, ParamIDs::kSCLCSlope, ParamIDs::kSCLSOn, ParamIDs::kSCLSGain,
+                           ParamIDs::kSCBandGain, ParamIDs::kSCBandQ, ParamIDs::kSCBand2Gain, ParamIDs::kSCBand2Q,
+                           ParamIDs::kSCHSOn, ParamIDs::kSCHSGain, ParamIDs::kSCHCOn, ParamIDs::kSCHCSlope })
+            if (juce::String (id) == old)
+                return true;
+        return false;
+    };
+    for (const auto& band : ParamIDs::kSidechainBands)
+    {
+        const juce::String name (band.name);
+        const bool shelf = band.defaultShape == 1 || band.defaultShape == 2;
+        if (! isOld (band.on))     addBool (band.on, name + " On", true);
+        if (! isOld (band.gain))   addFloat (band.gain, name + " Gain", { -15.0f, 15.0f, 0.1f }, 0.0f, scGainAttributes());
+        if (! isOld (band.q))      addFloat (band.q, name + " Q", { 0.1f, 10.0f, 0.0f, 0.4f }, shelf ? 0.7071f : 1.0f);
+        if (! isOld (band.slope))  addChoice (band.slope, name + " Slope", ParamIDs::getSCSlopeNames(), 1);
+        addChoice (band.shape, name + " Shape", ParamIDs::getSCShapeNames(), band.defaultShape);
+        addChoice (band.channel, name + " Channel", ParamIDs::getSCChannelNames(), 0);
+    }
 
     return layout;
 }

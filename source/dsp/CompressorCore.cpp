@@ -139,7 +139,7 @@ float CompressorCore::processSidechain (float scSample)
     {
         // TTM: compute both downward and upward, each with its own envelope
         float targetDownGR = gainComputer.computeGainReduction (levelDB);   // negative
-        float targetUpGain = upwardGainComputer.computeGainReduction (levelDB);  // positive
+        float targetUpGain = CompressorMath::limitTTMBoost (upwardGainComputer.computeGainReduction (levelDB), levelDB);  // positive
 
         // Downward envelope (already expects negative values)
         float envDown = envelope.processSample (targetDownGR);

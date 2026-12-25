@@ -1,10 +1,10 @@
 # Parameters
 
-Advanced Compressor has 51 automatable parameters organized into 9 groups. All parameters are managed via JUCE's `AudioProcessorValueTreeState` (APVTS).
+Advanced Compressor has 87 automatable parameters organized into 9 groups. All parameters are managed via JUCE's `AudioProcessorValueTreeState` (APVTS).
 
 ## Parameter Reference
 
-### Dynamics (8 parameters)
+### Dynamics
 
 | ID | Name | Type | Range | Default | Skew | Unit |
 |----|------|------|-------|---------|------|------|
@@ -17,27 +17,29 @@ Advanced Compressor has 51 automatable parameters organized into 9 groups. All p
 | `hold` | Hold | Float | 0 to 500 | 0.0 | 0.4 | ms |
 | `lookahead` | Lookahead | Float | 0 to 20 | 0.0 | 0.5 | ms |
 | `auto_release` | Auto Release | Bool | | false | | |
+| `lookahead_max` | Max Lookahead | Choice | Auto, Off, 1, 2, 5, 10, 20 ms | Auto | | |
 
-### Style (1 parameter)
+### Style
 
 | ID | Name | Type | Values | Default |
 |----|------|------|--------|---------|
 | `comp_style` | Style | Choice | Clean, Classic, Opto, Vocal, Mastering, Bus, Punch, Pumping, Versatile, Smooth, Op-El, Vari-Mu, Upward, TTM | Clean |
 
-### Character (2 parameters)
+### Character
 
 | ID | Name | Type | Range/Values | Default |
 |----|------|------|--------------|---------|
 | `char_mode` | Character | Choice | Off, Tube, Diode, Bright | Off |
 | `char_drive` | Drive | Float | 0 to 24 | 0.0 dB |
+| `char_route` | Character Route | Choice | Post, Pre | Post |
 
-### Auto (1 parameter)
+### Auto
 
 | ID | Name | Type | Default |
 |----|------|------|---------|
 | `auto_thresh` | Auto Threshold | Bool | false |
 
-### Gain / Mix (7 parameters)
+### Gain / Mix
 
 | ID | Name | Type | Range | Default | Unit |
 |----|------|------|-------|---------|------|
@@ -48,43 +50,44 @@ Advanced Compressor has 51 automatable parameters organized into 9 groups. All p
 | `wet_gain` | Wet Gain | Float | -30 to 30 | 0.0 | dB |
 | `auto_gain` | Auto Gain | Bool | | false | |
 | `mix` | Mix | Float | 0 to 200 | 100.0 | % |
+| `dry_gain` | Dry Gain | Float | -60 (off) to 30 | off | dB |
+| `wet_pan` | Wet Pan | Float | -1.0 to 1.0 | 0.0 | |
+| `wet_pan_mode` | Wet Pan Mode | Choice | M/S, L/R | M/S | |
 
-### Sidechain (21 parameters)
+### Sidechain
 
 | ID | Name | Type | Range | Default | Unit |
 |----|------|------|-------|---------|------|
 | `sc_external` | SC External | Bool | | false | |
 | `sc_audition` | SC Audition | Bool | | false | |
 | `delta` | Delta | Bool | | false | |
-| `sc_lc_freq` | SC Low Cut Freq | Float | 20 to 20000 | 20.0 | Hz |
-| `sc_lc_on` | SC Low Cut On | Bool | | false | |
-| `sc_lc_slope` | SC Low Cut Slope | Choice | 6, 12, 24, 48, 96 dB/oct | 12 dB/oct |
-| `sc_ls_freq` | SC Low Shelf Freq | Float | 20 to 20000 | 200.0 | Hz |
-| `sc_ls_gain` | SC Low Shelf Gain | Float | -15 to 15 | 0.0 | dB |
-| `sc_ls_on` | SC Low Shelf On | Bool | | false | |
-| `sc_band_freq` | SC Band Freq | Float | 20 to 20000 | 1000.0 | Hz |
-| `sc_band_gain` | SC Band Gain | Float | -15 to 15 | 0.0 | dB |
-| `sc_band_q` | SC Band Q | Float | 0.1 to 10 | 1.0 | |
-| `sc_band2_freq` | SC Band 2 Freq | Float | 20 to 20000 | 3000.0 | Hz |
-| `sc_band2_gain` | SC Band 2 Gain | Float | -15 to 15 | 0.0 | dB |
-| `sc_band2_q` | SC Band 2 Q | Float | 0.1 to 10 | 1.0 | |
-| `sc_hs_freq` | SC High Shelf Freq | Float | 20 to 20000 | 8000.0 | Hz |
-| `sc_hs_gain` | SC High Shelf Gain | Float | -15 to 15 | 0.0 | dB |
-| `sc_hs_on` | SC High Shelf On | Bool | | false | |
-| `sc_hc_freq` | SC High Cut Freq | Float | 20 to 20000 | 20000.0 | Hz |
-| `sc_hc_on` | SC High Cut On | Bool | | false | |
-| `sc_hc_slope` | SC High Cut Slope | Choice | 6, 12, 24, 48, 96 dB/oct | 12 dB/oct |
+| `sc_level` | SC Level | Float | -36 to 36 | 0.0 | dB |
+| `trig_audition` | Hear GR | Bool | | false | |
+
+Each of the six EQ bands has seven parameters. The prefixes are `sc_lc`, `sc_ls`, `sc_band`,
+`sc_band2`, `sc_hs` and `sc_hc`:
+
+| Suffix | Type | Range | Default |
+|--------|------|-------|---------|
+| `_on` | Bool | | bells on, the rest off |
+| `_freq` | Float | 20 to 20000 Hz | 20, 200, 1000, 3000, 8000, 20000 |
+| `_gain` | Float | -15 to 15 dB | 0 |
+| `_q` | Float | 0.1 to 10 | 1 (shelves 0.71) |
+| `_slope` | Choice | 6, 12, 24, 48, 96 dB/oct | 12 dB/oct |
+| `_shape` | Choice | Bell, Low Shelf, High Shelf, Low Cut, High Cut, Notch, Band Pass, Tilt Shelf, All Pass, Brickwall Low Cut, Brickwall High Cut | the band's old fixed shape |
+| `_chan` | Choice | Stereo, Left, Right, Mid, Side | Stereo |
 
 Sidechain frequency parameters use logarithmic skew (0.25) for natural frequency distribution.
 
-### Stereo (2 parameters)
+### Stereo
 
 | ID | Name | Type | Range/Values | Default |
 |----|------|------|--------------|---------|
 | `stereo_link` | Stereo Link | Float | 0 to 100 | 100.0 % |
 | `stereo_mode` | Stereo Mode | Choice | Normal, Mid, Side, M>S, S>M | Normal |
+| `ms_amount` | M/S Amount | Float | 0 to 100 | 100.0 % |
 
-### MIDI / Sync (4 parameters)
+### MIDI / Sync
 
 | ID | Name | Type | Values | Default |
 |----|------|------|--------|---------|
@@ -92,11 +95,14 @@ Sidechain frequency parameters use logarithmic skew (0.25) for natural frequency
 | `host_sync` | Host Sync | Bool | | false |
 | `sync_div` | Sync Division | Choice | 1/1, 1/2, 1/4, 1/8, 1/16, 1/32, 1/4 D, 1/8 D, 1/4 T, 1/8 T | 1/4 |
 | `sync_shape` | Sync Shape | Choice | Square, Triangle, Sine, Sawtooth | Square |
+| `sync_speed` | Sync Speed | Float | 50 to 200 % | 100 |
+| `sync_length` | Sync Length | Float | 1 to 100 % | 50 |
 
-### Display / Global (5 parameters)
+### Display / Global
 
 | ID | Name | Type | Default |
 |----|------|------|---------|
+| `bypass` | Bypass | Bool | false |
 | `analyzer_on` | Analyzer | Bool | true |
 | `analyzer_pre` | Analyzer Pre | Bool | false |
 | `oversample` | Oversampling | Choice (1x, 2x, 4x, 8x, 16x, 32x) | 1x |
@@ -116,7 +122,7 @@ Sidechain frequency parameters use logarithmic skew (0.25) for natural frequency
 
 ### Lock-Free Parameter Access
 
-The `CompressorParameterAttachment` class caches `std::atomic<float>*` pointers from the APVTS. On the audio thread, `getCurrentParameters()` performs 51 atomic loads into a `CompressorParameters` struct with zero allocation:
+The `CompressorParameterAttachment` class caches `std::atomic<float>*` pointers from the APVTS. On the audio thread, `getCurrentParameters()` loads them into a `CompressorParameters` struct with zero allocation:
 
 ```cpp
 CompressorParameters p;

@@ -7,11 +7,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ## [Unreleased]
 
 ### Added
+- Sidechain tab: trigger source (track, external, MIDI, host sync), sidechain level, listen, and an interactive EQ graph with the spectrum of the trigger
+- Sidechain EQ: every band has 11 shapes (new: notch, band pass, tilt shelf, all pass, brickwall cuts), Q, slope and channel (stereo, left, right, mid, side)
+- Host sync speed (50-200%) and length (1-100%)
+- Dry Gain, Wet Pan (mid/side or left/right), M/S Amount, Character route (before or after the compression)
+- Maximum lookahead: a fixed latency, so the lookahead can be automated without a gap
+- Hear GR: plays only what is being compressed
+- Bypass parameter and button, latency-compensated
+- Mini view; the window size is kept with the session
+- Knobs: double-click to type, Cmd-click to reset, Shift for fine steps, Alt-drag for the opposite knob, MIDI learn on right-click
+- Presets: copy and paste settings, start settings for new instances, lock for Auto Threshold
+- Controls that were missing: external sidechain, sidechain listen, host sync, input and output pan
+- Input and output level behind the gain reduction history
 - Shares its track's spectrum with Advanced EQ and Advanced MB, so their Clashes panel can show where tracks get in each other's way
 - Auto Release (`auto_release`, off by default): program-dependent release, Pro-C 2 style. Transients recover fast, sustained compression slowly; the Release knob sets the centre time
 - Unit tests for automation of every parameter, state round-trip, latency transitions, auto release and the loudness meter (EBU Tech 3341)
 
 ### Fixed
+- Auto Threshold hardly moved, and moved by a different amount at every buffer size
+- Host sync pulses drifted off the beat with the buffer size
+- MIDI trigger let go when any note ended, although others were still held
+- Meter Scale had no effect
+- Copying A to B did the wrong thing while on B
+- Sessions saved after loading a user preset did not load
+- External sidechain in the Mid/Side modes was used as left/right
+- Sidechain listen was early by the latency
+- The ring around Threshold was never fed; it now shows the trigger level
 - Changing lookahead or oversampling while playing no longer clicks (fade out, switch, prime, fade in; GR is kept)
 - Loudness meter: no allocation on the audio thread, O(1) per sample instead of re-summing 3 s every block, integrated gating now updates every 100 ms, and readings are no longer 0.25 LU low
 - CPU: about 7x less at 1x and about half at 4x/8x (loudness meter, cheaper dB conversions)
@@ -31,6 +52,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - GR meter shows the block's deepest gain change
 
 ### Changed
+- TTM works in three bands (90 Hz, 2.5 kHz). Its upward gain is capped at 30 dB and fades out below -60 dB
+- M>S and S>M compress only their target. Old sessions load with M/S Amount 0, which compresses both as before. The named channel is now the only trigger; with Stereo Link the louder of the two used to be
+- MIDI and host sync triggers skip the sidechain EQ
+- Loading a preset resets the sidechain EQ and other sound settings it does not name, and leaves oversampling, meters and other instance settings alone
 - Auto Gain is now static (curve-derived, Pro-C style) instead of a slow GR follower
 - Input/Output Pan use a balance law (unity at centre)
 - Added a headless unit-test target (`-DADVANCED_COMPRESSOR_BUILD_TESTS=ON`)

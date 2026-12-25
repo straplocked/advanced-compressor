@@ -14,52 +14,83 @@
 #include <cmath>
 #include <algorithm>
 
-// Slow RMS follower that tracks average input level.
-// When enabled, the effective threshold = user threshold + offset from average level.
+// Auto threshold: makes the threshold independent of how loud the material
+// comes in. It follows the long-term level of the trigger signal and scales the
+// trigger to a fixed reference level, which is the same as moving the threshold
+// along with the music. Quiet passages and gaps hardly count, so the threshold
+// does not sink in a pause.
 class AutoThreshold
 {
 public:
-    AutoThreshold() = default;
+    static constexpr float kReferenceDB = -20.0f;   // level at which it changes nothing
+    static constexpr float kMaxOffsetDB = 40.0f;
+    static constexpr double kFollowSeconds = 3.0;
 
-    void prepare (double sampleRate)
+    void prepare (double newSampleRate)
     {
-        // Very slow follower: ~2 second time constant
-        float timeMs = 2000.0f;
-        coeff = std::exp (-1.0f / (float) (timeMs * 0.001 * sampleRate));
+        sampleRate = newSampleRate;
+        decay = (float) std::exp (-1.0 / (0.05 * sampleRate));
         reset();
     }
 
     void reset()
     {
-        avgLevelDB = -40.0f;
+        envelope = 0.0f;
+        averageDB = kReferenceDB;
+        heardSeconds = 0.0;
+        gain = 1.0f;
+        step = 0.0f;
+        counter = 0;
     }
 
-    void setEnabled (bool e) { enabled = e; }
-
-    // Push the current block's peak level (in dB)
-    void pushLevel (float peakDB)
+    // Takes the peak of one sample over all channels, returns the gain for the
+    // trigger signal. Runs per sample, so it does not depend on the buffer size.
+    float processSample (float peak)
     {
-        if (!enabled)
-            return;
-
-        // Slow one-pole average
-        avgLevelDB = coeff * avgLevelDB + (1.0f - coeff) * peakDB;
+        envelope = std::max (peak, envelope * decay);
+        if (++counter >= kInterval)
+        {
+            counter = 0;
+            update();
+        }
+        gain += step;
+        return gain;
     }
 
-    // Returns the offset to apply to the user threshold
-    float getThresholdOffset() const
-    {
-        if (!enabled)
-            return 0.0f;
-
-        // Target: threshold tracks so it sits ~20dB above the average level
-        // Offset = average level - reference level (-20 dB is our reference)
-        float referenceLevel = -20.0f;
-        return avgLevelDB - referenceLevel;
-    }
+    // How far the threshold has moved, in dB
+    float getThresholdOffset() const { return heardSeconds > 0.0 ? offsetFor (averageDB) : 0.0f; }
 
 private:
-    bool enabled = false;
-    float coeff = 0.999f;
-    float avgLevelDB = -40.0f;
+    static constexpr int kInterval = 32;
+
+    static float offsetFor (float level) { return std::clamp (level - kReferenceDB, -kMaxOffsetDB, kMaxOffsetDB); }
+
+    void update()
+    {
+        const float level = 20.0f * std::log10 (std::max (envelope, 1.0e-6f));
+        if (level > -70.0f)
+        {
+            const double dt = kInterval / sampleRate;
+            if (heardSeconds <= 0.0)
+                averageDB = level;
+            heardSeconds += dt;
+
+            // Settles at once on the first notes, then slows down
+            double seconds = std::clamp (heardSeconds, 0.05, kFollowSeconds);
+            if (heardSeconds < 0.5 && level > averageDB)
+                seconds = 0.005;        // playback often starts with a fade: do not take its start for the level
+            if (level < averageDB - 30.0f)
+                seconds = 10.0 * kFollowSeconds;
+            averageDB += (level - averageDB) * (float) (1.0 - std::exp (-dt / seconds));
+        }
+        const float target = std::pow (10.0f, -getThresholdOffset() / 20.0f);
+        step = (target - gain) / (float) kInterval;
+    }
+
+    double sampleRate = 44100.0;
+    double heardSeconds = 0.0;
+    float decay = 0.0f, envelope = 0.0f;
+    float averageDB = kReferenceDB;
+    float gain = 1.0f, step = 0.0f;
+    int counter = 0;
 };

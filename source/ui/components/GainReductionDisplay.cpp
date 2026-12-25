@@ -15,7 +15,6 @@
 GainReductionDisplay::GainReductionDisplay() = default;
 
 void GainReductionDisplay::setGainReduction (float gr) { gainReduction = gr; repaint(); }
-void GainReductionDisplay::setLevels (float inp, float out) { inputLevel = inp; outputLevel = out; repaint(); }
 
 void GainReductionDisplay::paint (juce::Graphics& g)
 {
@@ -37,7 +36,7 @@ void GainReductionDisplay::paint (juce::Graphics& g)
     g.fillRoundedRectangle (meterBounds, 2.0f);
 
     // GR bar (from top, growing downward — like Pro-C 3)
-    float grNormalized = juce::jlimit (0.0f, 1.0f, std::abs (gainReduction) / 40.0f);
+    float grNormalized = juce::jlimit (0.0f, 1.0f, std::abs (gainReduction) / scaleDB);
     float grHeight = grNormalized * meterH;
     if (grHeight > 0.5f)
     {

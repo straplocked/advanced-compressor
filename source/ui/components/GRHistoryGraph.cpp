@@ -21,6 +21,14 @@ void GRHistoryGraph::rebuildCapacity()
 {
     int capacity = (int) (windowSeconds * (float) timerHz);
     historyL.setCapacity (capacity);
+    // Levels are stored as dB below full scale, so an empty buffer (0) has to
+    // be filled with silence
+    for (auto* levels : { &inputLevels, &outputLevels })
+    {
+        levels->setCapacity (capacity);
+        for (int i = 0; i < capacity; ++i)
+            levels->push (-200.0f);
+    }
 }
 
 void GRHistoryGraph::setWindowSeconds (float seconds)
@@ -35,10 +43,32 @@ void GRHistoryGraph::setTimerHz (int hz)
     rebuildCapacity();
 }
 
-void GRHistoryGraph::pushGainReduction (float grDB)
+void GRHistoryGraph::push (float grDB, float inputDB, float outputDB)
 {
     historyL.push (grDB);
+    inputLevels.push (inputDB);
+    outputLevels.push (outputDB);
     repaint();
+}
+
+void GRHistoryGraph::setScale (float rangeDB)
+{
+    grRangeDB = rangeDB;
+}
+
+// Input and output behind the gain reduction, on the same scale
+void GRHistoryGraph::drawLevel (juce::Graphics& g, const GRHistoryBuffer& levels, juce::Rectangle<float> bounds, juce::Colour colour) const
+{
+    const int capacity = levels.getCapacity();
+    juce::Path path;
+    path.startNewSubPath (bounds.getBottomLeft());
+    for (int i = 0; i < capacity; ++i)
+        path.lineTo (bounds.getX() + bounds.getWidth() * (float) i / (float) (capacity - 1),
+                     bounds.getY() + grToY (std::min (0.0f, levels.getSample (i)), bounds.getHeight()));
+    path.lineTo (bounds.getBottomRight());
+    path.closeSubPath();
+    g.setColour (colour);
+    g.fillPath (path);
 }
 
 float GRHistoryGraph::grToY (float grDB, float height) const
@@ -60,7 +90,8 @@ void GRHistoryGraph::paint (juce::Graphics& g)
 
     // Grid lines (every 10 dB), faint so they don't notch the knee curve above
     g.setColour (ColourPalette::gridLine().withMultipliedAlpha (0.4f));
-    for (float db = 10.0f; db < grRangeDB; db += 10.0f)
+    const float gridStep = grRangeDB > 20.0f ? 10.0f : 3.0f;
+    for (float db = gridStep; db < grRangeDB; db += gridStep)
     {
         float y = bounds.getY() + grToY (-db, h);
         g.drawHorizontalLine ((int) y, bounds.getX(), bounds.getRight());
@@ -72,6 +103,9 @@ void GRHistoryGraph::paint (juce::Graphics& g)
 
     int capacity = historyL.getCapacity();
     if (capacity < 2) return;
+
+    drawLevel (g, inputLevels, bounds, ColourPalette::spectrumPre().withAlpha (0.18f));
+    drawLevel (g, outputLevels, bounds, ColourPalette::spectrumPost().withAlpha (0.22f));
 
     // Build GR path
     juce::Path grPath;

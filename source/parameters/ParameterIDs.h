@@ -24,6 +24,7 @@ namespace ParamIDs
     constexpr const char* kRelease    = "release";
     constexpr const char* kHold       = "hold";
     constexpr const char* kLookahead  = "lookahead";
+    constexpr const char* kLookaheadMax = "lookahead_max";
     constexpr const char* kAutoRelease = "auto_release";
 
     // Style
@@ -37,10 +38,14 @@ namespace ParamIDs
     constexpr const char* kWetGain    = "wet_gain";
     constexpr const char* kAutoGain   = "auto_gain";
     constexpr const char* kMix        = "mix";
+    constexpr const char* kDryGain    = "dry_gain";
+    constexpr const char* kWetPan     = "wet_pan";
+    constexpr const char* kWetPanMode = "wet_pan_mode";
 
     // Sidechain
     constexpr const char* kSCExternal  = "sc_external";
     constexpr const char* kSCAudition  = "sc_audition";
+    constexpr const char* kSCLevel     = "sc_level";
     constexpr const char* kSCLCFreq    = "sc_lc_freq";
     constexpr const char* kSCLCOn      = "sc_lc_on";
     constexpr const char* kSCLCSlope   = "sc_lc_slope";
@@ -63,13 +68,16 @@ namespace ParamIDs
     // Stereo
     constexpr const char* kStereoLink  = "stereo_link";
     constexpr const char* kStereoMode  = "stereo_mode";
+    constexpr const char* kMSAmount    = "ms_amount";
 
     // Listening modes
     constexpr const char* kDelta       = "delta";
+    constexpr const char* kTrigAudition = "trig_audition";
 
     // Character
     constexpr const char* kCharMode    = "char_mode";
     constexpr const char* kCharDrive   = "char_drive";
+    constexpr const char* kCharRoute   = "char_route";
 
     // Auto Threshold
     constexpr const char* kAutoThresh  = "auto_thresh";
@@ -79,13 +87,36 @@ namespace ParamIDs
     constexpr const char* kHostSync    = "host_sync";
     constexpr const char* kSyncDiv     = "sync_div";
     constexpr const char* kSyncShape   = "sync_shape";
+    constexpr const char* kSyncSpeed   = "sync_speed";
+    constexpr const char* kSyncLength  = "sync_length";
 
     // Display/Global
+    constexpr const char* kBypass      = "bypass";
     constexpr const char* kAnalyzerOn  = "analyzer_on";
     constexpr const char* kAnalyzerPre = "analyzer_pre";
     constexpr const char* kOversample  = "oversample";
     constexpr const char* kCompactMode = "compact_mode";
     constexpr const char* kMeterScale  = "meter_scale";
+
+    // The six sidechain EQ bands. Every band has the same seven settings; the
+    // IDs differ because the older ones date from when each band had a fixed shape.
+    struct SidechainBandIDs
+    {
+        const char *on, *freq, *gain, *q, *slope, *shape, *channel;
+        const char* name;
+        int defaultShape;       // SidechainBand::Shape
+    };
+
+    constexpr int kNumSidechainBands = 6;
+    constexpr SidechainBandIDs kSidechainBands[kNumSidechainBands] =
+    {
+        { kSCLCOn, kSCLCFreq, "sc_lc_gain", "sc_lc_q", kSCLCSlope, "sc_lc_shape", "sc_lc_chan", "SC LC", 3 },
+        { kSCLSOn, kSCLSFreq, kSCLSGain, "sc_ls_q", "sc_ls_slope", "sc_ls_shape", "sc_ls_chan", "SC LS", 1 },
+        { "sc_band_on", kSCBandFreq, kSCBandGain, kSCBandQ, "sc_band_slope", "sc_band_shape", "sc_band_chan", "SC Band 1", 0 },
+        { "sc_band2_on", kSCBand2Freq, kSCBand2Gain, kSCBand2Q, "sc_band2_slope", "sc_band2_shape", "sc_band2_chan", "SC Band 2", 0 },
+        { kSCHSOn, kSCHSFreq, kSCHSGain, "sc_hs_q", "sc_hs_slope", "sc_hs_shape", "sc_hs_chan", "SC HS", 2 },
+        { kSCHCOn, kSCHCFreq, "sc_hc_gain", "sc_hc_q", kSCHCSlope, "sc_hc_shape", "sc_hc_chan", "SC HC", 4 },
+    };
 
     // Name lists
     inline juce::StringArray getStyleNames()
@@ -124,6 +155,42 @@ namespace ParamIDs
     {
         return { "1/1", "1/2", "1/4", "1/8", "1/16", "1/32",
                  "1/4 D", "1/8 D", "1/4 T", "1/8 T" };
+    }
+
+    // Order of SidechainBand::Shape
+    inline juce::StringArray getSCShapeNames()
+    {
+        return { "Bell", "Low Shelf", "High Shelf", "Low Cut", "High Cut", "Notch", "Band Pass",
+                 "Tilt Shelf", "All Pass", "Brickwall Low Cut", "Brickwall High Cut" };
+    }
+
+    // Order of SidechainBand::Channel
+    inline juce::StringArray getSCChannelNames()
+    {
+        return { "Stereo", "Left", "Right", "Mid", "Side" };
+    }
+
+    inline juce::StringArray getCharacterRouteNames()
+    {
+        return { "Post", "Pre" };
+    }
+
+    inline juce::StringArray getWetPanModeNames()
+    {
+        return { "M/S", "L/R" };
+    }
+
+    // "Auto" reports exactly the lookahead in use as latency. The others
+    // reserve a fixed amount, so moving the knob never changes the latency.
+    inline juce::StringArray getMaxLookaheadNames()
+    {
+        return { "Auto", "Off", "1 ms", "2 ms", "5 ms", "10 ms", "20 ms" };
+    }
+
+    inline float getMaxLookaheadMs (int index)
+    {
+        constexpr float ms[] = { -1.0f, 0.0f, 1.0f, 2.0f, 5.0f, 10.0f, 20.0f };
+        return index >= 0 && index < 7 ? ms[index] : -1.0f;
     }
 
     inline juce::StringArray getSyncShapeNames()

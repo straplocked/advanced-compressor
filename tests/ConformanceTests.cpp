@@ -36,7 +36,12 @@ namespace
         c.neutral = { { "no latency", neutral (0.0f, 0) },
                       { "lookahead 5 ms", neutral (5.0f, 0) },
                       { "oversampling 4x", neutral (0.0f, 2) },
-                      { "lookahead 5 ms + 32x", neutral (5.0f, 5) } };
+                      { "lookahead 5 ms + 32x", neutral (5.0f, 5) },
+                      { "lookahead 1 ms of a fixed 10 ms", [=] (AudioProcessor& p)
+                      {
+                          neutral (1.0f, 0) (p);
+                          setParam (p, ParamIDs::kLookaheadMax, 5.0f);
+                      } } };
 
         auto working = [] (int style, float mix)
         {
@@ -60,6 +65,33 @@ namespace
                        setParam (p, ParamIDs::kSCLCOn, 1.0f);
                        setParam (p, ParamIDs::kOversample, 2.0f);
                        setParam (p, ParamIDs::kLookahead, 2.0f);
+                   } },
+                   { "auto threshold + dry gain + wet pan + character first", [=] (AudioProcessor& p)
+                   {
+                       working (0, 100.0f) (p);
+                       setParam (p, ParamIDs::kAutoThresh, 1.0f);
+                       setParam (p, ParamIDs::kDryGain, -12.0f);
+                       setParam (p, ParamIDs::kWetPan, 0.4f);
+                       setParam (p, ParamIDs::kCharMode, 2.0f);
+                       setParam (p, ParamIDs::kCharDrive, 9.0f);
+                       setParam (p, ParamIDs::kCharRoute, 1.0f);
+                   } },
+                   { "TTM, M>S, every sidechain band, fixed lookahead, 2x", [=] (AudioProcessor& p)
+                   {
+                       working (13, 70.0f) (p);
+                       setParam (p, ParamIDs::kStereoMode, 3.0f);
+                       setParam (p, ParamIDs::kMSAmount, 60.0f);
+                       setParam (p, ParamIDs::kOversample, 1.0f);
+                       setParam (p, ParamIDs::kLookaheadMax, 4.0f);
+                       int shape = 5;                      // notch, band pass, tilt, all pass, brickwalls
+                       for (const auto& band : ParamIDs::kSidechainBands)
+                       {
+                           setParam (p, band.on, 1.0f);
+                           setParam (p, band.gain, 4.0f);
+                           setParam (p, band.shape, (float) shape);
+                           setParam (p, band.channel, (float) (shape % 5));
+                           ++shape;
+                       }
                    } } };
 
         c.sweepBase = working (0, 100.0f);
@@ -69,8 +101,10 @@ namespace
         c.mayClick = { ParamIDs::kAttack, ParamIDs::kCompStyle, ParamIDs::kDelta, ParamIDs::kSCAudition, ParamIDs::kSCExternal,
                        ParamIDs::kMIDITrigger, ParamIDs::kHostSync, ParamIDs::kSyncDiv, ParamIDs::kSyncShape,
                        ParamIDs::kCharMode, ParamIDs::kStereoMode, ParamIDs::kAutoGain, ParamIDs::kAutoThresh,
-                       ParamIDs::kSCLCOn, ParamIDs::kSCHCOn, ParamIDs::kSCLSOn, ParamIDs::kSCHSOn,
-                       ParamIDs::kSCLCSlope, ParamIDs::kSCHCSlope };
+                       ParamIDs::kTrigAudition, ParamIDs::kWetPanMode, ParamIDs::kCharRoute };
+        for (const auto& band : ParamIDs::kSidechainBands)
+            for (auto* id : { band.on, band.slope, band.shape, band.channel })
+                c.mayClick.add (id);
         pfs::test::addFactoryPresets<AdvancedCompressorProcessor> (c);
         return c;
     }

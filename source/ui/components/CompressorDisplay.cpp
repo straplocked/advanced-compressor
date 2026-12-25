@@ -32,6 +32,9 @@ CompressorDisplay::CompressorDisplay (AdvancedCompressorProcessor& p)
     visualiserPre.prepare (Constants::kCurveResolution, Constants::kAnalyzerMinDB, Constants::kAnalyzerMaxDB);
     visualiserPost.prepare (Constants::kCurveResolution, Constants::kAnalyzerMinDB, Constants::kAnalyzerMaxDB);
 
+    for (auto* peak : { &inputPeakL, &inputPeakR, &outputPeakL, &outputPeakR })
+        peak->prepare ((double) Constants::kUITimerHz);
+
     // The knee display sits on top of the spectrum: let clicks through to us
     // (for hold-to-capture). It is drawn transparent so the spectrum shows.
     kneeDisplay.setInterceptsMouseClicks (false, false);
@@ -96,7 +99,7 @@ void CompressorDisplay::resized()
     grHistory.toFront (false);
 }
 
-void CompressorDisplay::timerCallback()
+void CompressorDisplay::updateSpectrum()
 {
     // Update spectrum (same area as paint)
     auto specBounds = getSpectrumArea();
@@ -129,42 +132,55 @@ void CompressorDisplay::timerCallback()
     const float dt = 1.0f / (float) Constants::kUITimerHz;
     visualiserPre.tick (dt);
     visualiserPost.tick (dt);
+}
 
-    // Update meters from triple buffer
-    auto& meterData = processor.getCompressorEngine().getMeterData();
-    auto& meterBuf = meterData.getBuffer();
+void CompressorDisplay::timerCallback()
+{
+    const bool visible = isVisible();
+    if (visible)
+        updateSpectrum();
 
+    auto& meterBuf = processor.getCompressorEngine().getMeterData().getBuffer();
     if (meterBuf.swapRead())
     {
-        const auto* frame = meterBuf.getReadPointer();
+        const auto& frame = *meterBuf.getReadPointer();
+        const auto params = processor.getParameterAttachment().getCurrentParameters();
+        const float scale = Constants::kMeterScaleRanges[juce::jlimit (0, (int) std::size (Constants::kMeterScaleRanges) - 1, params.meterScale)];
+        if (onMeterFrame)
+            onMeterFrame (frame, scale);
+        if (! visible)
+            return;
 
-        inputMeter.setLevels (frame->inputL, frame->inputR);
-        outputMeter.setLevels (frame->outputL, frame->outputR);
-        grDisplay.setGainReduction (std::min (frame->grL, frame->grR));
-        grHistory.pushGainReduction (std::min (frame->grL, frame->grR));
-        grDisplay.setLevels (std::max (frame->inputL, frame->inputR),
-                             std::max (frame->outputL, frame->outputR));
+        const float reduction = std::min (frame.grL, frame.grR);
+        const float reductionScale = std::min (scale, 40.0f);
+        for (auto* meter : { &inputMeter, &outputMeter })
+            meter->setScale (scale);
+        inputMeter.setPeakHold (inputPeakL.process (frame.inputL), inputPeakR.process (frame.inputR));
+        outputMeter.setPeakHold (outputPeakL.process (frame.outputL), outputPeakR.process (frame.outputR));
+        inputMeter.setLevels (frame.inputL, frame.inputR);
+        outputMeter.setLevels (frame.outputL, frame.outputR);
+        grDisplay.setScale (reductionScale);
+        grDisplay.setGainReduction (reduction);
+        grHistory.setScale (reductionScale);
+        grHistory.push (reduction, std::max (frame.inputL, frame.inputR), std::max (frame.outputL, frame.outputR));
 
-        // Update knee display with current operating point
-        auto params = processor.getParameterAttachment().getCurrentParameters();
-        float inputDB = std::max (frame->inputL, frame->inputR);
+        // The dot follows what the detector hears: with a sidechain that is
+        // not the input
         kneeDisplay.setStyle (params.style);
-        kneeDisplay.updateParameters (params.threshold, params.ratio, params.knee, params.range, inputDB);
+        kneeDisplay.updateParameters (params.threshold, params.ratio, params.knee, params.range,
+                                      processor.getCompressorEngine().getTriggerLevelDB());
 
-        // Update loudness readout
-        auto formatLUFS = [] (float lufs) -> juce::String
+        auto formatLUFS = [] (float lufs)
         {
-            if (lufs <= -99.0f) return "-inf";
-            return pfs::ValueText::fixed (lufs, 1);
+            return (lufs <= -99.0f ? juce::String ("-inf") : pfs::ValueText::fixed (lufs, 1)) + " LUFS";
         };
-        juce::String loudText;
-        loudText += "M: " + formatLUFS (frame->momentaryLUFS) + " LUFS\n";
-        loudText += "S: " + formatLUFS (frame->shortTermLUFS) + " LUFS\n";
-        loudText += "I: " + formatLUFS (frame->integratedLUFS) + " LUFS";
-        loudnessLabel.setText (loudText, juce::dontSendNotification);
+        loudnessLabel.setText ("M: " + formatLUFS (frame.momentaryLUFS)
+                                 + "\nS: " + formatLUFS (frame.shortTermLUFS)
+                                 + "\nI: " + formatLUFS (frame.integratedLUFS), juce::dontSendNotification);
     }
 
-    repaint();
+    if (visible)
+        repaint();
 }
 
 juce::Rectangle<int> CompressorDisplay::getSpectrumArea() const

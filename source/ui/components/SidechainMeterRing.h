@@ -14,13 +14,14 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "../LookAndFeel/ColourPalette.h"
 
+// The level that triggers the compressor, as a ring around the threshold knob
 class SidechainMeterRing : public juce::Component
 {
 public:
     SidechainMeterRing();
     void paint (juce::Graphics& g) override;
-    void setGainReduction (float grDB);
+    void setLevel (float newLevelDB);
 
 private:
-    float gainReduction = 0.0f;
+    float levelDB = -100.0f;
 };

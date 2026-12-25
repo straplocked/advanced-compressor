@@ -10,251 +10,229 @@
  */
 
 #include "SidechainPanel.h"
+#include "../../PluginProcessor.h"
+#include "../../parameters/ParameterIDs.h"
 #include "../LookAndFeel/ColourPalette.h"
 #include <pfs_core/pfs_core.h>
 
-SidechainPanel::SidechainPanel (juce::AudioProcessorValueTreeState& apvts)
-    : eqDisplay (apvts)
+using APVTS = juce::AudioProcessorValueTreeState;
+
+SidechainPanel::SidechainPanel (AdvancedCompressorProcessor& p)
+    : processor (p),
+      apvts (p.getAPVTS()),
+      level ("Level", [] (double v) { return pfs::ValueText::fixed (v, 1) + " dB"; }),
+      speed ("Speed", [] (double v) { return juce::String (juce::roundToInt (v)) + "%"; }),
+      length ("Length", [] (double v) { return juce::String (juce::roundToInt (v)) + "%"; }),
+      graph (p)
 {
-    addAndMakeVisible (eqDisplay);
-    auto setupSlider = [this] (juce::Slider& slider, juce::Label& label, const juce::String& text)
+    auto styleToggle = [this] (juce::TextButton& button, juce::Colour onColour)
     {
-        slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 50, 13);
-        addAndMakeVisible (slider);
-        label.setText (text, juce::dontSendNotification);
-        label.setJustificationType (juce::Justification::centred);
-        label.setFont (pfs::Fonts::getBody (10.0f));
-        label.setColour (juce::Label::textColourId, ColourPalette::axisText());
-        addAndMakeVisible (label);
+        button.setColour (juce::TextButton::textColourOffId, ColourPalette::textDim());
+        button.setColour (juce::TextButton::textColourOnId, ColourPalette::textBright());
+        button.setColour (juce::TextButton::buttonOnColourId, onColour.withAlpha (0.3f));
+        addAndMakeVisible (button);
     };
 
-    auto setupToggle = [this] (juce::TextButton& btn)
-    {
-        btn.setClickingTogglesState (true);
-        btn.setColour (juce::TextButton::buttonOnColourId, ColourPalette::thresholdAccent().withAlpha (0.3f));
-        addAndMakeVisible (btn);
-    };
+    triggerTitle.setFont (pfs::Fonts::getBold (11.0f));
+    triggerTitle.setColour (juce::Label::textColourId, ColourPalette::textDim());
+    addAndMakeVisible (triggerTitle);
 
-    auto setupCombo = [this] (juce::ComboBox& box)
+    const char* names[] = { "Internal", "External", "MIDI", "Host Sync" };
+    const char* helpIDs[] = { "sc.internal", "sc.external", "sc.midi", "sc.hostSync" };
+    for (int i = 0; i < numSources; ++i)
     {
-        box.addItemList (ParamIDs::getSCSlopeNames(), 1);
+        auto& button = sourceButtons[(size_t) i];
+        button.setButtonText (names[i]);
+        button.setComponentID (helpIDs[i]);
+        styleToggle (button, ColourPalette::thresholdAccent());
+        button.onClick = [this, i] { setSource ((Source) i); };
+    }
+    const char* sourceIDs[] = { ParamIDs::kSCExternal, ParamIDs::kMIDITrigger, ParamIDs::kHostSync };
+    for (size_t i = 0; i < sourceParameters.size(); ++i)
+        sourceParameters[i] = std::make_unique<juce::ParameterAttachment> (*apvts.getParameter (sourceIDs[i]),
+                                                                          [this, i] (float value)
+                                                                          {
+                                                                              sourceOn[i] = value >= 0.5f;
+                                                                              updateSource();
+                                                                          });
+
+    listenButton.setClickingTogglesState (true);
+    listenButton.setComponentID ("sc.listen");
+    styleToggle (listenButton, ColourPalette::meterYellow());
+    listenAttachment = std::make_unique<APVTS::ButtonAttachment> (apvts, ParamIDs::kSCAudition, listenButton);
+
+    auto& midiLearn = processor.getMIDILearnManager();
+    level.attach (apvts, ParamIDs::kSCLevel, midiLearn, "sc.level");
+    speed.attach (apvts, ParamIDs::kSyncSpeed, midiLearn, "sc.syncSpeed");
+    length.attach (apvts, ParamIDs::kSyncLength, midiLearn, "sc.syncLength");
+    for (auto* knob : { &level, &speed, &length })
+        addAndMakeVisible (*knob);
+
+    auto styleCombo = [this] (juce::ComboBox& box, const juce::StringArray& items, const char* id)
+    {
+        box.addItemList (items, 1);
         box.setJustificationType (juce::Justification::centred);
+        box.setComponentID (id);
         addAndMakeVisible (box);
     };
+    styleCombo (division, ParamIDs::getSyncDivisionNames(), "sc.syncDivision");
+    styleCombo (shape, ParamIDs::getSyncShapeNames(), "sc.syncShape");
+    divisionAttachment = std::make_unique<APVTS::ComboBoxAttachment> (apvts, ParamIDs::kSyncDiv, division);
+    shapeAttachment = std::make_unique<APVTS::ComboBoxAttachment> (apvts, ParamIDs::kSyncShape, shape);
 
-    // Band 1: Low Cut
-    setupSlider (lcFreqSlider, lcFreqLabel, "Freq");
-    setupToggle (lcOnButton);
-    setupCombo (lcSlopeBox);
-    lcOnButton.setComponentID ("sc.lcOn");
-    lcFreqSlider.setComponentID ("sc.lcFreq");
-    lcSlopeBox.setComponentID ("sc.lcSlope");
+    // EQ
+    addAndMakeVisible (graph);
+    graph.onSelectionChanged = [this] { attachBand(); };
 
-    // Band 2: Low Shelf
-    setupSlider (lsFreqSlider, lsFreqLabel, "Freq");
-    setupSlider (lsGainSlider, lsGainLabel, "Gain");
-    setupToggle (lsOnButton);
-    lsOnButton.setComponentID ("sc.lsOn");
-    lsFreqSlider.setComponentID ("sc.lsFreq");
-    lsGainSlider.setComponentID ("sc.lsGain");
+    bandOn.setClickingTogglesState (true);
+    bandOn.setComponentID ("sc.bandOn");
+    styleToggle (bandOn, ColourPalette::thresholdAccent());
+    styleCombo (bandShape, ParamIDs::getSCShapeNames(), "sc.bandShape");
+    styleCombo (bandSlope, ParamIDs::getSCSlopeNames(), "sc.bandSlope");
+    styleCombo (bandChannel, ParamIDs::getSCChannelNames(), "sc.bandChannel");
+    bandShape.onChange = [this]
+    {
+        const int s = bandShape.getSelectedId() - 1;
+        bandSlope.setEnabled (SidechainBand::usesSlope (s));
+        bandGain.setEnabled (SidechainBand::usesGain (s));
+        bandQ.setEnabled (SidechainBand::usesQ (s));
+        for (auto* c : std::initializer_list<juce::Component*> { &bandSlope, &bandGain, &bandQ })
+            c->setAlpha (c->isEnabled() ? 1.0f : 0.35f);
+    };
 
-    // Band 3: Bell 1
-    setupSlider (band1FreqSlider, band1FreqLabel, "Freq");
-    setupSlider (band1GainSlider, band1GainLabel, "Gain");
-    setupSlider (band1QSlider, band1QLabel, "Q");
-    band1FreqSlider.setComponentID ("sc.b1Freq");
-    band1GainSlider.setComponentID ("sc.b1Gain");
-    band1QSlider.setComponentID ("sc.b1Q");
+    auto styleBar = [this] (juce::Slider& bar, juce::Label& label, const char* id)
+    {
+        bar.setSliderStyle (juce::Slider::LinearBar);
+        bar.setColour (juce::Slider::trackColourId, ColourPalette::thresholdAccent().withAlpha (0.25f));
+        bar.setColour (juce::Slider::textBoxTextColourId, ColourPalette::textBright());
+        bar.setColour (juce::Slider::textBoxOutlineColourId, ColourPalette::gridLineStrong());
+        bar.setComponentID (id);
+        addAndMakeVisible (bar);
+        label.setFont (pfs::Fonts::getBody (10.0f));
+        label.setColour (juce::Label::textColourId, ColourPalette::textDim());
+        label.setJustificationType (juce::Justification::centredRight);
+        label.setBorderSize ({ 0, 0, 0, 4 });
+        addAndMakeVisible (label);
+    };
+    styleBar (bandFreq, freqLabel, "sc.bandFreq");
+    styleBar (bandGain, gainLabel, "sc.bandGain");
+    styleBar (bandQ, qLabel, "sc.bandQ");
 
-    // Band 4: Bell 2
-    setupSlider (band2FreqSlider, band2FreqLabel, "Freq");
-    setupSlider (band2GainSlider, band2GainLabel, "Gain");
-    setupSlider (band2QSlider, band2QLabel, "Q");
-    band2FreqSlider.setComponentID ("sc.b2Freq");
-    band2GainSlider.setComponentID ("sc.b2Gain");
-    band2QSlider.setComponentID ("sc.b2Q");
-
-    // Band 5: High Shelf
-    setupSlider (hsFreqSlider, hsFreqLabel, "Freq");
-    setupSlider (hsGainSlider, hsGainLabel, "Gain");
-    setupToggle (hsOnButton);
-    hsOnButton.setComponentID ("sc.hsOn");
-    hsFreqSlider.setComponentID ("sc.hsFreq");
-    hsGainSlider.setComponentID ("sc.hsGain");
-
-    // Band 6: High Cut
-    setupSlider (hcFreqSlider, hcFreqLabel, "Freq");
-    setupToggle (hcOnButton);
-    setupCombo (hcSlopeBox);
-    hcOnButton.setComponentID ("sc.hcOn");
-    hcFreqSlider.setComponentID ("sc.hcFreq");
-    hcSlopeBox.setComponentID ("sc.hcSlope");
-
-    // Attachments
-    lcFreqAttach  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, ParamIDs::kSCLCFreq, lcFreqSlider);
-    lcOnAttach    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (apvts, ParamIDs::kSCLCOn, lcOnButton);
-    lcSlopeAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (apvts, ParamIDs::kSCLCSlope, lcSlopeBox);
-
-    lsFreqAttach  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, ParamIDs::kSCLSFreq, lsFreqSlider);
-    lsGainAttach  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, ParamIDs::kSCLSGain, lsGainSlider);
-    lsOnAttach    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (apvts, ParamIDs::kSCLSOn, lsOnButton);
-
-    band1FreqAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, ParamIDs::kSCBandFreq, band1FreqSlider);
-    band1GainAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, ParamIDs::kSCBandGain, band1GainSlider);
-    band1QAttach    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, ParamIDs::kSCBandQ, band1QSlider);
-
-    band2FreqAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, ParamIDs::kSCBand2Freq, band2FreqSlider);
-    band2GainAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, ParamIDs::kSCBand2Gain, band2GainSlider);
-    band2QAttach    = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, ParamIDs::kSCBand2Q, band2QSlider);
-
-    hsFreqAttach  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, ParamIDs::kSCHSFreq, hsFreqSlider);
-    hsGainAttach  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, ParamIDs::kSCHSGain, hsGainSlider);
-    hsOnAttach    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (apvts, ParamIDs::kSCHSOn, hsOnButton);
-
-    hcFreqAttach  = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (apvts, ParamIDs::kSCHCFreq, hcFreqSlider);
-    hcOnAttach    = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (apvts, ParamIDs::kSCHCOn, hcOnButton);
-    hcSlopeAttach = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (apvts, ParamIDs::kSCHCSlope, hcSlopeBox);
+    attachBand();
+    for (auto& parameter : sourceParameters)
+        parameter->sendInitialUpdate();
 }
 
-SidechainPanel::~SidechainPanel()
+SidechainPanel::~SidechainPanel() = default;
+
+void SidechainPanel::attachBand()
 {
-    lcFreqAttach.reset(); lcOnAttach.reset(); lcSlopeAttach.reset();
-    lsFreqAttach.reset(); lsGainAttach.reset(); lsOnAttach.reset();
-    band1FreqAttach.reset(); band1GainAttach.reset(); band1QAttach.reset();
-    band2FreqAttach.reset(); band2GainAttach.reset(); band2QAttach.reset();
-    hsFreqAttach.reset(); hsGainAttach.reset(); hsOnAttach.reset();
-    hcFreqAttach.reset(); hcOnAttach.reset(); hcSlopeAttach.reset();
+    // The old attachments go first: they would write the new band's values
+    // into the old band
+    onAttachment.reset();
+    bandShapeAttachment.reset();
+    slopeAttachment.reset();
+    channelAttachment.reset();
+    freqAttachment.reset();
+    gainAttachment.reset();
+    qAttachment.reset();
+
+    const auto& ids = ParamIDs::kSidechainBands[graph.getSelectedBand()];
+    onAttachment = std::make_unique<APVTS::ButtonAttachment> (apvts, ids.on, bandOn);
+    bandShapeAttachment = std::make_unique<APVTS::ComboBoxAttachment> (apvts, ids.shape, bandShape);
+    slopeAttachment = std::make_unique<APVTS::ComboBoxAttachment> (apvts, ids.slope, bandSlope);
+    channelAttachment = std::make_unique<APVTS::ComboBoxAttachment> (apvts, ids.channel, bandChannel);
+    freqAttachment = std::make_unique<APVTS::SliderAttachment> (apvts, ids.freq, bandFreq);
+    gainAttachment = std::make_unique<APVTS::SliderAttachment> (apvts, ids.gain, bandGain);
+    qAttachment = std::make_unique<APVTS::SliderAttachment> (apvts, ids.q, bandQ);
+    // Set after the attachments, which bring their own
+    bandFreq.textFromValueFunction = [] (double v) { return v < 1000.0 ? juce::String (juce::roundToInt (v)) + " Hz" : pfs::ValueText::fixed (v / 1000.0, 2) + " kHz"; };
+    bandFreq.valueFromTextFunction = [] (const juce::String& t) { return t.getDoubleValue() * (t.containsIgnoreCase ("k") ? 1000.0 : 1.0); };
+    bandGain.textFromValueFunction = [] (double v) { return pfs::ValueText::fixed (v, 1) + " dB"; };
+    bandQ.textFromValueFunction = [] (double v) { return juce::String (v, 2); };
+    for (auto* bar : { &bandFreq, &bandGain, &bandQ })
+        bar->updateText();
+
+    bandOn.setColour (juce::TextButton::buttonOnColourId, SidechainEQDisplay::bandColour (graph.getSelectedBand()).withAlpha (0.45f));
+    bandShape.onChange();
+    repaint();
+}
+
+void SidechainPanel::setSource (Source source)
+{
+    // MIDI and host sync win over the external input, so exactly one is on
+    for (size_t i = 0; i < sourceParameters.size(); ++i)
+        sourceParameters[i]->setValueAsCompleteGesture ((int) i + 1 == (int) source ? 1.0f : 0.0f);
+}
+
+void SidechainPanel::updateSource()
+{
+    const auto [externalOn, midiOn, syncOn] = sourceOn;
+    const Source source = midiOn ? midi : syncOn ? hostSync : externalOn ? external : internal;
+    for (int i = 0; i < numSources; ++i)
+        sourceButtons[(size_t) i].setToggleState (i == source, juce::dontSendNotification);
+
+    for (auto* c : std::initializer_list<juce::Component*> { &division, &shape, &speed, &length })
+        c->setVisible (source == hostSync);
+    // Pulses and notes are not a sound: the EQ does not apply
+    graph.setAlpha (source == hostSync || source == midi ? 0.4f : 1.0f);
 }
 
 void SidechainPanel::paint (juce::Graphics& g)
 {
-    auto bounds = getLocalBounds().toFloat();
-
-    // Top bevel
-    g.setColour (ColourPalette::bevelLight().withAlpha (0.3f));
-    g.drawLine (0.0f, bounds.getY() + 0.5f, bounds.getRight(), bounds.getY() + 0.5f, 1.0f);
-
-    // Band separator lines
-    int numBands = 6;
-    float bandW = bounds.getWidth() / (float) numBands;
-    g.setColour (ColourPalette::gridLine().withAlpha (0.4f));
-    for (int i = 1; i < numBands; ++i)
-    {
-        float x = bandW * (float) i;
-        g.drawLine (x, bounds.getY() + 4.0f, x, bounds.getBottom() - 4.0f, 0.5f);
-    }
-
-    // Band title labels
-    g.setFont (pfs::Fonts::getBold (11.0f));
-    g.setColour (ColourPalette::textDim());
-    const char* titles[] = { "LC", "LS", "BELL 1", "BELL 2", "HS", "HC" };
-    for (int i = 0; i < numBands; ++i)
-    {
-        auto labelBounds = juce::Rectangle<float> (bandW * (float) i, 1.0f, bandW, 15.0f);
-        g.drawText (titles[i], labelBounds, juce::Justification::centred);
-    }
+    g.setColour (ColourPalette::gridLineStrong());
+    g.drawVerticalLine (kTriggerWidth, 6.0f, (float) getHeight() - 6.0f);
 }
 
 void SidechainPanel::resized()
 {
     auto bounds = getLocalBounds();
-    eqDisplay.setBounds (bounds);
-    int numBands = 6;
-    int bandW = bounds.getWidth() / numBands;
-    int knobSize = 36;
-    int labelH = 12;
-    int btnH = 16;
-    int comboH = 18;
-    int topPad = 16;
 
-    auto layoutBand = [&] (int bandIndex) -> juce::Rectangle<int>
+    // Trigger column
     {
-        return juce::Rectangle<int> (bandIndex * bandW, topPad,
-                                      bandW, bounds.getHeight() - topPad).reduced (4, 2);
-    };
+        auto column = bounds.removeFromLeft (kTriggerWidth).reduced (8, 4);
+        triggerTitle.setBounds (column.removeFromTop (16));
+        for (int row = 0; row < 2; ++row)
+        {
+            auto line = column.removeFromTop (22);
+            sourceButtons[(size_t) row * 2].setBounds (line.removeFromLeft (line.getWidth() / 2).reduced (1));
+            sourceButtons[(size_t) row * 2 + 1].setBounds (line.reduced (1));
+        }
+        column.removeFromTop (6);
 
-    // Band 1: LC — [On] [Freq] [Slope]
-    {
-        auto b = layoutBand (0);
-        lcOnButton.setBounds (b.removeFromTop (btnH).withSizeKeepingCentre (32, btnH));
-        b.removeFromTop (2);
-        lcFreqSlider.setBounds (b.removeFromTop (knobSize).withSizeKeepingCentre (knobSize, knobSize));
-        lcFreqLabel.setBounds (b.removeFromTop (labelH));
-        b.removeFromTop (2);
-        lcSlopeBox.setBounds (b.removeFromTop (comboH).reduced (4, 0));
+        auto levelRow = column.removeFromTop (78);
+        level.setBounds (levelRow.removeFromLeft (levelRow.getWidth() / 2));
+        listenButton.setBounds (levelRow.withSizeKeepingCentre (74, 24));
+        column.removeFromTop (4);
+
+        auto combos = column.removeFromTop (22);
+        division.setBounds (combos.removeFromLeft (combos.getWidth() / 2).reduced (1, 0));
+        shape.setBounds (combos.reduced (1, 0));
+        auto knobs = column.withHeight (juce::jmin (74, column.getHeight()));
+        speed.setBounds (knobs.removeFromLeft (knobs.getWidth() / 2));
+        length.setBounds (knobs);
     }
 
-    // Band 2: LS — [On] [Freq] [Gain]
-    {
-        auto b = layoutBand (1);
-        lsOnButton.setBounds (b.removeFromTop (btnH).withSizeKeepingCentre (32, btnH));
-        b.removeFromTop (2);
-        auto knobRow = b.removeFromTop (knobSize);
-        int halfW = knobRow.getWidth() / 2;
-        lsFreqSlider.setBounds (knobRow.removeFromLeft (halfW).withSizeKeepingCentre (knobSize, knobSize));
-        lsGainSlider.setBounds (knobRow.withSizeKeepingCentre (knobSize, knobSize));
-        auto labelRow = b.removeFromTop (labelH);
-        halfW = labelRow.getWidth() / 2;
-        lsFreqLabel.setBounds (labelRow.removeFromLeft (halfW));
-        lsGainLabel.setBounds (labelRow);
-    }
+    // EQ
+    auto area = bounds.reduced (8, 4);
+    auto strip = area.removeFromBottom (24);
+    area.removeFromBottom (4);
+    graph.setBounds (area);
 
-    // Band 3: Bell 1 — [Freq] [Gain] [Q]
-    {
-        auto b = layoutBand (2);
-        b.removeFromTop (btnH + 2);
-        auto knobRow = b.removeFromTop (knobSize);
-        int thirdW = knobRow.getWidth() / 3;
-        band1FreqSlider.setBounds (knobRow.removeFromLeft (thirdW).withSizeKeepingCentre (knobSize, knobSize));
-        band1GainSlider.setBounds (knobRow.removeFromLeft (thirdW).withSizeKeepingCentre (knobSize, knobSize));
-        band1QSlider.setBounds (knobRow.withSizeKeepingCentre (knobSize, knobSize));
-        auto labelRow = b.removeFromTop (labelH);
-        thirdW = labelRow.getWidth() / 3;
-        band1FreqLabel.setBounds (labelRow.removeFromLeft (thirdW));
-        band1GainLabel.setBounds (labelRow.removeFromLeft (thirdW));
-        band1QLabel.setBounds (labelRow);
-    }
-
-    // Band 4: Bell 2 — [Freq] [Gain] [Q]
-    {
-        auto b = layoutBand (3);
-        b.removeFromTop (btnH + 2);
-        auto knobRow = b.removeFromTop (knobSize);
-        int thirdW = knobRow.getWidth() / 3;
-        band2FreqSlider.setBounds (knobRow.removeFromLeft (thirdW).withSizeKeepingCentre (knobSize, knobSize));
-        band2GainSlider.setBounds (knobRow.removeFromLeft (thirdW).withSizeKeepingCentre (knobSize, knobSize));
-        band2QSlider.setBounds (knobRow.withSizeKeepingCentre (knobSize, knobSize));
-        auto labelRow = b.removeFromTop (labelH);
-        thirdW = labelRow.getWidth() / 3;
-        band2FreqLabel.setBounds (labelRow.removeFromLeft (thirdW));
-        band2GainLabel.setBounds (labelRow.removeFromLeft (thirdW));
-        band2QLabel.setBounds (labelRow);
-    }
-
-    // Band 5: HS — [On] [Freq] [Gain]
-    {
-        auto b = layoutBand (4);
-        hsOnButton.setBounds (b.removeFromTop (btnH).withSizeKeepingCentre (32, btnH));
-        b.removeFromTop (2);
-        auto knobRow = b.removeFromTop (knobSize);
-        int halfW = knobRow.getWidth() / 2;
-        hsFreqSlider.setBounds (knobRow.removeFromLeft (halfW).withSizeKeepingCentre (knobSize, knobSize));
-        hsGainSlider.setBounds (knobRow.withSizeKeepingCentre (knobSize, knobSize));
-        auto labelRow = b.removeFromTop (labelH);
-        halfW = labelRow.getWidth() / 2;
-        hsFreqLabel.setBounds (labelRow.removeFromLeft (halfW));
-        hsGainLabel.setBounds (labelRow);
-    }
-
-    // Band 6: HC — [On] [Freq] [Slope]
-    {
-        auto b = layoutBand (5);
-        hcOnButton.setBounds (b.removeFromTop (btnH).withSizeKeepingCentre (32, btnH));
-        b.removeFromTop (2);
-        hcFreqSlider.setBounds (b.removeFromTop (knobSize).withSizeKeepingCentre (knobSize, knobSize));
-        hcFreqLabel.setBounds (b.removeFromTop (labelH));
-        b.removeFromTop (2);
-        hcSlopeBox.setBounds (b.removeFromTop (comboH).reduced (4, 0));
-    }
+    const float unit = (float) strip.getWidth() / 660.0f;
+    auto take = [&] (int width) { return strip.removeFromLeft (juce::roundToInt ((float) width * unit)); };
+    bandOn.setBounds (take (40).reduced (0, 1));
+    take (6);
+    bandShape.setBounds (take (128).reduced (0, 1));
+    take (6);
+    bandSlope.setBounds (take (84).reduced (0, 1));
+    take (6);
+    bandChannel.setBounds (take (74).reduced (0, 1));
+    take (4);
+    freqLabel.setBounds (take (34));
+    bandFreq.setBounds (take (70).reduced (0, 1));
+    gainLabel.setBounds (take (36));
+    bandGain.setBounds (take (70).reduced (0, 1));
+    qLabel.setBounds (take (24));
+    bandQ.setBounds (strip.reduced (0, 1));
 }

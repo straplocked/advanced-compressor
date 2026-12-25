@@ -11,20 +11,27 @@
 
 #include "PluginEditor.h"
 #include "utils/Constants.h"
+#include "parameters/ParameterIDs.h"
 #include "ui/LookAndFeel/ColourPalette.h"
 
 AdvancedCompressorEditor::AdvancedCompressorEditor (AdvancedCompressorProcessor& p)
     : AudioProcessorEditor (&p),
+      compressor (p),
       headerToolbar (p),
       compressorDisplay (p),
       controlStrip (p),
-      presetBrowser (p.getPresetManager())
+      presetBrowser (p.getPresetManager()),
+      compactAttachment (*p.getAPVTS().getParameter (ParamIDs::kCompactMode), [this] (float value) { setCompact (value >= 0.5f); })
 {
+    // Read first: laying out writes the size back
+    const auto saved = p.getEditorSize();
+
     p.editorOpened();
     setLookAndFeel (&lookAndFeel);
 
     addAndMakeVisible (headerToolbar);
     addAndMakeVisible (compressorDisplay);
+    addChildComponent (compactMeters);
     addAndMakeVisible (controlStrip);
     addChildComponent (presetBrowser);  // hidden initially
     addAndMakeVisible (helpOverlay);
@@ -32,17 +39,38 @@ AdvancedCompressorEditor::AdvancedCompressorEditor (AdvancedCompressorProcessor&
     // Preset name click - toggle browser panel
     headerToolbar.onPresetNameClicked = [this]
     {
+        if (compact)
+            compactAttachment.setValueAsCompleteGesture (0.0f);     // the browser needs the room
         presetBrowser.setVisible (! presetBrowser.isVisible());
     };
+    headerToolbar.onCompactChanged = [this] (bool on) { compactAttachment.setValueAsCompleteGesture (on ? 1.0f : 0.0f); };
+    compressorDisplay.onMeterFrame = [this] (const MeterFrame& frame, float scale)
+    {
+        if (compact)
+            compactMeters.setFrame (frame, scale);
+    };
+    controlStrip.onTabChanged = [this]
+    {
+        if (compact)
+        {
+            updateSizeLimits();
+            setSize (getWidth(), getCompactHeight());
+        }
+        resized();
+    };
 
-    setSize (Constants::kDefaultEditorWidth, Constants::kDefaultEditorHeight);
+    setWantsKeyboardFocus (true);
     setResizable (true, true);
-    setResizeLimits (860, 495, 1800, 1350);
+    updateSizeLimits();
+
+    fullHeight = saved.y > 0 ? juce::jlimit (kMinHeight, kMaxHeight, saved.y) : Constants::kDefaultEditorHeight;
+    setSize (saved.x > 0 ? juce::jlimit (kMinWidth, kMaxWidth, saved.x) : Constants::kDefaultEditorWidth, fullHeight);
+    compactAttachment.sendInitialUpdate();
 }
 
 AdvancedCompressorEditor::~AdvancedCompressorEditor()
 {
-    static_cast<AdvancedCompressorProcessor&> (processor).editorClosed();
+    compressor.editorClosed();
     setLookAndFeel (nullptr);
 }
 
@@ -51,23 +79,79 @@ void AdvancedCompressorEditor::paint (juce::Graphics& g)
     g.fillAll (ColourPalette::background());
 }
 
+int AdvancedCompressorEditor::getStripHeight() const
+{
+    const int wanted = controlStrip.getPreferredHeight();
+    // The sidechain graph may not push the display out of a small window
+    return compact ? wanted : juce::jmin (wanted, juce::jmax (200, getHeight() * 11 / 20));
+}
+
+int AdvancedCompressorEditor::getCompactHeight() const
+{
+    return kHeaderHeight + CompactMeters::kHeight + controlStrip.getPreferredHeight();
+}
+
+void AdvancedCompressorEditor::updateSizeLimits()
+{
+    if (compact)
+        setResizeLimits (kMinWidth, getCompactHeight(), kMaxWidth, getCompactHeight());
+    else
+        setResizeLimits (kMinWidth, kMinHeight, kMaxWidth, kMaxHeight);
+}
+
+void AdvancedCompressorEditor::setCompact (bool shouldBeCompact)
+{
+    if (compact == shouldBeCompact)
+        return;
+    if (shouldBeCompact)
+        fullHeight = getHeight();
+    compact = shouldBeCompact;
+
+    compressorDisplay.setVisible (! compact);
+    compactMeters.setVisible (compact);
+    presetBrowser.setVisible (false);
+    headerToolbar.setCompact (compact);
+
+    updateSizeLimits();
+    setSize (getWidth(), compact ? getCompactHeight() : fullHeight);
+    resized();
+}
+
+bool AdvancedCompressorEditor::keyPressed (const juce::KeyPress& key)
+{
+    const auto mods = key.getModifiers();
+    if (mods.isCommandDown() && (key.getKeyCode() == 'Z' || key.getKeyCode() == 'z'))
+        return mods.isShiftDown() ? compressor.getUndoManager().redo() : compressor.getUndoManager().undo();
+    if (key.getTextCharacter() == '[')
+    {
+        compressor.getPresetManager().previousPreset();
+        return true;
+    }
+    if (key.getTextCharacter() == ']')
+    {
+        compressor.getPresetManager().nextPreset();
+        return true;
+    }
+    return false;
+}
+
 void AdvancedCompressorEditor::resized()
 {
     auto bounds = getLocalBounds();
 
-    headerToolbar.setBounds (bounds.removeFromTop (36));
+    headerToolbar.setBounds (bounds.removeFromTop (kHeaderHeight));
+    controlStrip.setBounds (bounds.removeFromBottom (getStripHeight()));
 
-    // Bottom panel: tabbed control strip (28 tab bar + 142 content + 30 utility)
-    int bottomPanelH = 200;
-    controlStrip.setBounds (bounds.removeFromBottom (bottomPanelH));
-
-    compressorDisplay.setBounds (bounds);
-
-    // Preset browser panel (right overlay on compressor display)
-    auto displayBounds = compressorDisplay.getBounds();
-    presetBrowser.setBounds (displayBounds.getRight() - 350,
-                              displayBounds.getY(),
-                              350, displayBounds.getHeight());
+    if (compact)
+    {
+        compactMeters.setBounds (bounds);
+    }
+    else
+    {
+        compressorDisplay.setBounds (bounds);
+        presetBrowser.setBounds (bounds.removeFromRight (350));
+    }
+    compressor.setEditorSize (getWidth(), compact ? fullHeight : getHeight());
 
     // Help overlay covers everything
     helpOverlay.setBounds (getLocalBounds());

@@ -13,6 +13,8 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PresetData.h"
+#include <atomic>
+#include <memory>
 #include <vector>
 #include <functional>
 
@@ -43,6 +45,20 @@ public:
     void rescanUserPresets();
     juce::File getUserPresetsDirectory() const;
 
+    // Settings on the clipboard, to carry them to another instance
+    void copySettings() const;
+    bool pasteSettings();
+
+    // The settings a new instance starts with
+    bool saveUserDefault() const;
+    void clearUserDefault() const;
+    bool hasUserDefault() const;
+    void applyUserDefault();
+
+    // Locked: loading a preset leaves the Auto Threshold switch as it is
+    void setAutoThresholdLocked (bool locked) { lockAutoThreshold = locked; }
+    bool isAutoThresholdLocked() const        { return lockAutoThreshold; }
+
     // Enhanced browser features
     void toggleFavorite (int presetIndex);
     bool isFavorite (int presetIndex) const;
@@ -62,6 +78,7 @@ private:
     juce::AudioProcessorValueTreeState& apvts;
     std::vector<Preset> allPresets;
     int currentIndex = -1;
+    std::atomic<bool> lockAutoThreshold { false };
 
     juce::ListenerList<Listener> listeners;
     UndoableChangeHandler undoableChange;
@@ -69,6 +86,10 @@ private:
     void rebuildPresetList();
     std::vector<Preset> loadUserPresetsFromDisk() const;
     void resetToDefaults();
+    bool isGlobal (const juce::String& parameterID) const;
+    std::unique_ptr<juce::XmlElement> createSettingsXml (const juce::String& name, const juce::String& category) const;
+    bool applySettingsXml (const juce::XmlElement& xml);
+    juce::File getUserDefaultFile() const;
     void applyPresetData (const CompressorPresetData& data);
     void applyUserPresetFromFile (const juce::File& file);
     void notifyListeners();

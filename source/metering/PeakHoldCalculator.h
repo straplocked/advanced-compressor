@@ -28,7 +28,7 @@ public:
 
     void reset()
     {
-        peakValue = Constants::kMeterMinDB;
+        peakValue = Constants::kMeterSilenceDB;
         holdCounter = 0;
     }
 
@@ -46,14 +46,14 @@ public:
         else
         {
             peakValue -= decayPerSample;
-            peakValue = std::max (peakValue, Constants::kMeterMinDB);
+            peakValue = std::max (peakValue, Constants::kMeterSilenceDB);
         }
 
         return peakValue;
     }
 
 private:
-    float peakValue = Constants::kMeterMinDB;
+    float peakValue = Constants::kMeterSilenceDB;
     int holdCounter = 0;
     int holdSamples = 0;
     float decayPerSample = 0.0f;

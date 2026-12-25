@@ -13,6 +13,7 @@
 #include "PluginEditor.h"
 #include "parameters/ParameterLayout.h"
 #include "parameters/ParameterIDs.h"
+#include "parameters/StateMigration.h"
 
 AdvancedCompressorProcessor::AdvancedCompressorProcessor()
     : AudioProcessor (BusesProperties()
@@ -25,6 +26,8 @@ AdvancedCompressorProcessor::AdvancedCompressorProcessor()
 {
     trackLink.setChangeHandler ([this] { updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); });
     paramAttachment.init (apvts);
+    rawBypass = apvts.getRawParameterValue (ParamIDs::kBypass);
+    presetManager.applyUserDefault();
     parameterUndo = std::make_unique<ParameterUndo> (*this, undoManager);
     presetManager.setUndoableChangeHandler ([this] (const std::function<void()>& change)
     {
@@ -58,6 +61,7 @@ void AdvancedCompressorProcessor::prepareToPlay (double sampleRate, int samplesP
 
     fftProcessorPre.prepare (sampleRate, samplesPerBlock);
     fftProcessorPost.prepare (sampleRate, samplesPerBlock);
+    fftProcessorTrigger.prepare (sampleRate, samplesPerBlock);
 }
 
 void AdvancedCompressorProcessor::releaseResources()
@@ -65,6 +69,7 @@ void AdvancedCompressorProcessor::releaseResources()
     compressorEngine.reset();
     fftProcessorPre.reset();
     fftProcessorPost.reset();
+    fftProcessorTrigger.reset();
 }
 
 bool AdvancedCompressorProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -110,7 +115,7 @@ void AdvancedCompressorProcessor::process (juce::AudioBuffer<float>& buffer,
     pfs::removeInvalidSamples (buffer);
 
     auto mainBuffer = getBusBuffer (buffer, true, 0);
-    hostBypass.process (mainBuffer, getLatencySamples(), bypassed,
+    hostBypass.process (mainBuffer, getLatencySamples(), bypassed || rawBypass->load() >= 0.5f,
                         [&] (juce::AudioBuffer<float>&) { render (buffer, midiMessages); });
 
     // After the bypass: other tracks see what actually leaves this one
@@ -160,9 +165,11 @@ void AdvancedCompressorProcessor::render (juce::AudioBuffer<float>& buffer, juce
     // Process compression
     compressorEngine.process (mainBuffer, sidechainBuffer, midiMessages, getPlayHead());
 
-    // Post-compressor spectrum
+    // Post-compressor spectrum, and the trigger behind the sidechain EQ
     if (analyzerOn)
         fftProcessorPost.pushSamples (mainBuffer, mainBuffer.getNumSamples());
+    if (isEditorOpen())
+        fftProcessorTrigger.pushSamples (compressorEngine.getTriggerSignal(), compressorEngine.getNumTriggerSamples());
 
     // Report latency
     setLatencySamples (compressorEngine.getLatencySamples());
@@ -177,6 +184,9 @@ void AdvancedCompressorProcessor::getStateInformation (juce::MemoryBlock& destDa
 {
     auto state = apvts.copyState();
     midiLearnManager.saveToState (state);
+    state.setProperty ("editorWidth", editorWidth.load(), nullptr);
+    state.setProperty ("editorHeight", editorHeight.load(), nullptr);
+    state.setProperty ("lockAutoThreshold", presetManager.isAutoThresholdLocked(), nullptr);
 
     // The inactive A/B slot (and the active one, if stored) travel with the
     // session, so A/B comparisons survive save/reload like in Pro-C.
@@ -211,9 +221,21 @@ void AdvancedCompressorProcessor::getStateInformation (juce::MemoryBlock& destDa
 void AdvancedCompressorProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
-    if (xml != nullptr && xml->hasTagName (apvts.state.getType()))
+    if (xml == nullptr)
+        return;
+
+    // Loading a user preset used to rename the state, and sessions saved after
+    // that did not load.
+    if (xml->hasTagName ("ParameterState"))
+        xml->setTagName (apvts.state.getType());
+
+    if (xml->hasTagName (apvts.state.getType()))
     {
         auto state = juce::ValueTree::fromXml (*xml);
+        StateMigration::upgrade (state);
+        editorWidth = state.getProperty ("editorWidth", 0);
+        editorHeight = state.getProperty ("editorHeight", 0);
+        presetManager.setAutoThresholdLocked (state.getProperty ("lockAutoThreshold", false));
         midiLearnManager.loadFromState (state);
 
         // Name and priority on the track link (absent in older sessions)
@@ -234,6 +256,9 @@ void AdvancedCompressorProcessor::setStateInformation (const void* data, int siz
                     stateA = a.getChild (0).createCopy();
                 if (auto b = ab.getChildWithName ("B"); b.isValid() && b.getNumChildren() > 0)
                     stateB = b.getChild (0).createCopy();
+                for (auto* slot : { &stateA, &stateB })
+                    if (slot->isValid())
+                        StateMigration::upgrade (*slot);
                 currentIsA = ab.getProperty ("current", "A").toString() != "B";
                 state.removeChild (ab, nullptr);
             }
@@ -261,29 +286,10 @@ void AdvancedCompressorProcessor::toggleAB()
     currentIsA = !currentIsA;
 }
 
-void AdvancedCompressorProcessor::copyAtoB()
+void AdvancedCompressorProcessor::copyToOtherSlot()
 {
     const juce::ScopedLock sl (abLock);
-    if (currentIsA)
-        stateB = apvts.copyState();
-    else
-    {
-        // We're on B, so stateA has A's settings
-        stateB = stateA.createCopy();
-        apvts.replaceState (stateB);
-    }
-}
-
-void AdvancedCompressorProcessor::copyBtoA()
-{
-    const juce::ScopedLock sl (abLock);
-    if (!currentIsA)
-        stateA = apvts.copyState();
-    else
-    {
-        stateA = stateB.createCopy();
-        apvts.replaceState (stateA);
-    }
+    (currentIsA ? stateB : stateA) = apvts.copyState();
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

@@ -25,7 +25,7 @@ Requires CMake 3.25+, C++20 compiler, JUCE 8.0.18 (submodule). Builds Standalone
 - **Lock-free audio thread**: Parameters read via `std::atomic<float>*` in `CompressorParameterAttachment`. Never allocate, lock, or do I/O on the audio thread.
 - **Triple-buffered data transfer**: `TripleBuffer<T>` passes metering and FFT data from audio thread to UI thread without locks.
 - **Per-sample processing**: Compression runs sample-by-sample in `CompressorEngine::process()` for accurate envelope tracking.
-- **APVTS with Undo**: All 51 parameters managed via `juce::AudioProcessorValueTreeState` backed by `juce::UndoManager`. Parameter layout in `ParameterLayout.cpp`.
+- **APVTS with Undo**: All 87 parameters managed via `juce::AudioProcessorValueTreeState` backed by `juce::UndoManager`. Parameter layout in `ParameterLayout.cpp`.
 - **A/B comparison**: Two `ValueTree` snapshots swapped via `apvts.replaceState()`.
 
 ## Key Source Paths
@@ -40,9 +40,11 @@ Requires CMake 3.25+, C++20 compiler, JUCE 8.0.18 (submodule). Builds Standalone
 | `source/dsp/EnvelopeFollower.h/cpp` | Attack/release/hold with opto, program-dependent, and gain-dependent modes |
 | `source/dsp/GainComputer.h` | Soft-knee gain computation with optional variable ratio (Vari-Mu) |
 | `source/dsp/CharacterProcessor.h` | Tube/Diode/Bright saturation waveshapers with drive |
-| `source/dsp/AutoThreshold.h` | Slow RMS follower for level-independent threshold tracking |
-| `source/dsp/SidechainEQ.h/cpp` | 3-band SC filter using SVFFilter |
-| `source/parameters/ParameterIDs.h` | All 37 parameter ID constants + name lists |
+| `source/dsp/AutoThreshold.h` | Per-sample follower that scales the trigger to a fixed level |
+| `source/dsp/SidechainEQ.h/cpp` | 6-band SC EQ, any shape, stereo/L/R/M/S; also draws the graph's curves |
+| `source/dsp/ThreeBandSplitter.h` | Bands of the TTM style and the matching dry phase |
+| `source/parameters/StateMigration.h` | Upgrades sessions of older versions |
+| `source/parameters/ParameterIDs.h` | All parameter ID constants + name lists |
 | `source/parameters/ParameterLayout.cpp` | APVTS layout factory |
 | `source/parameters/CompressorParameterAttachment.h` | Lock-free atomic param bridge |
 | `source/utils/Constants.h` | All ranges, defaults, UI dimensions |
@@ -65,7 +67,7 @@ Requires CMake 3.25+, C++20 compiler, JUCE 8.0.18 (submodule). Builds Standalone
 | Op-El | RMS | Feedforward | Gain-dependent attack (warm opto-tube) |
 | Vari-Mu | RMS | Feedback | Variable ratio with signal level |
 | Upward | RMS | Feedforward | Boosts signals below threshold |
-| TTM | RMS | Feedforward | Combined downward + upward compression |
+| TTM | RMS | Feedforward | Downward + upward compression in three bands |
 
 ## Character Modes
 
@@ -79,18 +81,22 @@ Each mode has an adjustable **Drive** parameter (0-24 dB) with automatic gain co
 ## Signal Flow
 
 ```
-Input -> Input Gain/Pan -> [Measure input + feed Auto Threshold]
-  -> [Dry copy] -> Sidechain EQ -> Level Detector
-  -> Gain Computer (with optional variable ratio)
-  -> Envelope Follower (style-dependent: opto/program-dep/gain-dep)
-  -> Gain Reduction -> Apply GR (with lookahead)
-  -> M/S decode -> Character Processing (Tube/Diode/Bright + Drive)
-  -> Wet Gain -> Auto Gain -> Delta (wet-dry, optional)
-  -> Dry/Wet Mix -> SC Audition (optional)
-  -> Output Gain/Pan -> Output
+Input -> Input Gain/Pan -> [Dry copy, delayed by the latency]
+  -> Trigger: internal/external x SC Level x Auto Threshold -> Sidechain EQ
+     (or MIDI notes / host sync pulses, without EQ)
+  -> [Character, if routed Pre] -> M/S encode -> Lookahead
+  -> CompressorCore: detector, gain computer, envelope (TTM: three bands)
+  -> Stereo Link or M/S Amount -> Apply GR -> M/S decode
+  -> [Character, if routed Post]
+  -> Wet Gain / Auto Gain / Wet Pan -> Mix + Dry Gain -> Delta (optional)
+  -> Listen or Hear GR (optional) -> Output Gain/Pan -> Output
 ```
 
 Stereo modes: Normal, Mid-only, Side-only, M>S (mid drives side), S>M (side drives mid).
+
+Presets never touch the parameters in `PresetManager::isGlobal()`; add a parameter there if it belongs to the instance and not to the sound.
+
+Docs images: `tools/capture_screenshots.sh` (Linux, Xvfb).
 
 ## Conventions
 

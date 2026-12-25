@@ -24,6 +24,7 @@ public:
 
     void setLevels (float leftDB, float rightDB);
     void setPeakHold (float leftPeak, float rightPeak);
+    void setScale (float rangeDB) { minDB = -rangeDB; }     // lowest level shown
     void setLabel (const juce::String& label) { meterLabel = label; }
 
 private:
@@ -34,5 +35,6 @@ private:
     float leftPeak = Constants::kMeterMinDB;
     float rightPeak = Constants::kMeterMinDB;
 
+    float minDB = Constants::kMeterMinDB;
     juce::String meterLabel;
 };

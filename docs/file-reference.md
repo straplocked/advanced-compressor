@@ -19,7 +19,8 @@ Complete listing of all source files with descriptions.
 | `GainComputer.h/cpp` | Static transfer characteristic. Computes gain reduction from input level using soft-knee with threshold, ratio, knee width, and range parameters. |
 | `EnvelopeFollower.h/cpp` | Ballistics shaping for gain reduction. One-pole attack/release with hold, opto two-stage release (LDR model), and program-dependent release. Scales user timing values per `StyleBehavior`. |
 | `CompressorStyle.h` | Defines 14 compression styles as enum + `StyleBehavior` struct. Each style specifies detection mode, topology, timing scales, knee offset, and ratio scale. |
-| `SidechainEQ.h/cpp` | 6-band sidechain EQ: low cut, low shelf, 2 bell bands, high shelf, high cut with variable slopes. Uses SVFFilter. |
+| `SidechainEQ.h/cpp` | Six-band sidechain EQ: 11 shapes, 5 slopes, on stereo, left, right, mid or side. |
+| `ThreeBandSplitter.h` | The three bands of the TTM style, and the matching phase for the dry signal. |
 | `SVFFilter.h/cpp` | Cytomic Topology-Preserving Transform State Variable Filter. Copied from Advanced EQ. Supports all filter types, unconditionally stable, zipper-free. |
 | `MidSideProcessor.h` | Inline M/S encode/decode. `Mid=(L+R)/2`, `Side=(L-R)/2`, perfect reconstruction. |
 | `Oversampler.h/cpp` | Wrapper around `juce::dsp::Oversampling<float>`. 1x-32x, all factors pre-built in `prepare()`, linear-phase FIR half-bands with integer latency. |
@@ -68,9 +69,12 @@ Complete listing of all source files with descriptions.
 | `KneeDisplay.h/cpp` | Transfer curve widget. Draws grid, 1:1 line, threshold marker, knee region shading, computed transfer curve, and animated operating point dot. |
 | `LevelMeterComponent.h/cpp` | Vertical stereo level meter with green-yellow-red gradient bars and peak hold indicators. |
 | `GainReductionDisplay.h/cpp` | Top-down red bar showing gain reduction with dB text readout. |
-| `SidechainMeterRing.h/cpp` | Circular arc meter around the threshold knob showing GR amount in a green-yellow-red gradient. |
-| `SidechainPanel.h/cpp` | Panel with 4 rotary knobs (LC freq, band freq, band gain, HC freq) and 2 toggle buttons (LC on, HC on) for sidechain EQ control. |
-| `BottomControlStrip.h/cpp` | Bottom panel with 10 rotary knobs (threshold, ratio, knee, range, attack, release, hold, mix, wet gain, stereo link), stereo mode combo, embedded SidechainPanel and SidechainMeterRing. |
+| `SidechainMeterRing.h/cpp` | Ring around the threshold knob showing the trigger level on the scale of the threshold. |
+| `SidechainPanel.h/cpp` | Sidechain tab: trigger source, level, listen, host sync settings, EQ graph and the settings of the selected band. |
+| `SidechainEQDisplay.h/cpp` | Interactive graph of the sidechain EQ. |
+| `Knob.h` | Rotary knob tied to a parameter: typed values, fine drag, reset, reverse link, MIDI learn menu. |
+| `CompactMeters.h` | Slim meters of compact mode. |
+| `BottomControlStrip.h/cpp` | Bottom panel with the tabs Basic, Advanced and Sidechain and the utility strip. |
 
 ## UI Styling (`source/ui/LookAndFeel/`)
 

@@ -48,7 +48,8 @@ namespace StaticCurve
             GainComputer up;
             up.setParameters (threshold, r, k, range);
             up.setUpwardMode (true);
-            return gc.computeGainReduction (inputDB) + up.computeGainReduction (inputDB);
+            return gc.computeGainReduction (inputDB)
+                 + CompressorMath::limitTTMBoost (up.computeGainReduction (inputDB), inputDB);
         }
 
         gc.setUpwardMode (behavior.upward);
