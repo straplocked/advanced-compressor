@@ -4,6 +4,7 @@ add_executable(AdvancedCompressorTests
     TestMain.cpp
     DSPTests.cpp
     ProcessorTests.cpp
+    ConformanceTests.cpp
     LatencyTransitionTests.cpp
     AutoReleaseTests.cpp
     AutomationTests.cpp
@@ -21,6 +22,7 @@ target_compile_definitions(AdvancedCompressorTests PRIVATE
 target_link_libraries(AdvancedCompressorTests
     PRIVATE
         AdvancedCompressor
+        pfs_test
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags
 )

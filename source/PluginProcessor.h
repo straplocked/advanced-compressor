@@ -13,6 +13,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include <pfs_core/pfs_core.h>
 #include "dsp/CompressorEngine.h"
 #include "analyzer/FFTProcessor.h"
 #include "parameters/CompressorParameterAttachment.h"
@@ -77,6 +78,9 @@ public:
     void copyBtoA();
 
 private:
+    void process (juce::AudioBuffer<float>&, juce::MidiBuffer&, bool bypassed);
+    void render (juce::AudioBuffer<float>&, juce::MidiBuffer&);
+
     juce::UndoManager undoManager { 30000, 30 };
     juce::AudioProcessorValueTreeState apvts;
     PresetManager presetManager;
@@ -84,9 +88,9 @@ private:
     CompressorParameterAttachment paramAttachment;
     MIDILearnManager midiLearnManager;
 
-    // Keeps the host-bypass path delayed by the reported latency so toggling
-    // bypass never shifts the track in time.
-    DelayLine bypassDelay;
+    // Host bypass: delayed by the reported latency and crossfaded, so
+    // switching it never shifts the track in time or clicks.
+    pfs::HostBypass hostBypass;
 
     std::atomic<int> openEditorCount { 0 };
     FFTProcessor fftProcessorPre;
