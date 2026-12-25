@@ -54,7 +54,9 @@ void GainReductionDisplay::paint (juce::Graphics& g)
     g.setColour (ColourPalette::textBright().withAlpha (0.8f));
     g.setFont (pfs::Fonts::getBody (9.0f));
     juce::String grText = pfs::ValueText::fixed (gainReduction, 1);
-    g.drawText (grText, textBounds, juce::Justification::centred, false);
+    // The bar is narrow: "-10.5" needs the full width, with no margins
+    g.drawFittedText (grText, getLocalBounds().withTop ((int) textBounds.getY()).withHeight ((int) textH),
+                      juce::Justification::centred, 1, 0.7f);
 
     // Border
     g.setColour (ColourPalette::gridLine());

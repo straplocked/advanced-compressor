@@ -155,7 +155,7 @@ public:
                     eq.setBand (2, band (shape, 1000.0f, 9.0f, 1.4f, slope));
                     for (double hz : { 60.0, 400.0, 900.0, 1100.0, 3000.0, 12000.0 })
                     {
-                        const float drawn = eq.getBandMagnitude (2, hz);
+                        const float drawn = (float) eq.getBandMagnitude (2, hz);
                         const float real = measure (eq, hz);
                         if (drawn > -90.0f)
                             expectWithinAbsoluteError (real, drawn, 0.15f, "shape " + juce::String (shape) + " slope " + juce::String (slope) + " at " + juce::String (hz));

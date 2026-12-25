@@ -693,7 +693,7 @@ void CompressorEngine::processChunk (juce::AudioBuffer<float>& buffer,
                 float gR = stereo ? bandCores[1].processSidechain (trigR[b]) : gL;
                 route (gL, gR);
                 const float linL = MathUtils::dbToGain (gL);
-                const float linR = gR == gL ? linL : MathUtils::dbToGain (gR);
+                const float linR = juce::exactlyEqual (gR, gL) ? linL : MathUtils::dbToGain (gR);
                 audioL += bandsL[b] * linL;
                 audioR += bandsR[b] * linR;
 
@@ -723,7 +723,7 @@ void CompressorEngine::processChunk (juce::AudioBuffer<float>& buffer,
             // Linked stereo (the default) gives equal GR on both sides, and no GR
             // needs no conversion: skip the exp2 where it is redundant.
             const float gainL = grL == 0.0f ? 1.0f : MathUtils::dbToGain (grL);
-            const float gainR = grR == grL ? gainL : (grR == 0.0f ? 1.0f : MathUtils::dbToGain (grR));
+            const float gainR = juce::exactlyEqual (grR, grL) ? gainL : (juce::exactlyEqual (grR, 0.0f) ? 1.0f : MathUtils::dbToGain (grR));
             audioL *= gainL;
             audioR *= gainR;
         }
