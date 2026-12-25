@@ -69,12 +69,16 @@ namespace Constants
     constexpr float kMinGainDB = -30.0f;
     constexpr float kMaxGainDB = 30.0f;
 
+    constexpr float kMinDryGain = -60.0f;    // off
+    constexpr float kMaxSCLevel = 36.0f;
+
     constexpr float kMinSCFreq = 20.0f;
     constexpr float kMaxSCFreq = 20000.0f;
 
     // Meter
     constexpr float kMeterMinDB = -60.0f;
     constexpr float kMeterMaxDB = 6.0f;
+    constexpr float kMeterSilenceDB = -100.0f;      // below every meter scale
     constexpr float kGRMeterMinDB = -40.0f;
     constexpr float kGRMeterMaxDB = 0.0f;
     constexpr float kPeakHoldTimeMs = 1500.0f;

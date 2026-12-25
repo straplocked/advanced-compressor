@@ -22,10 +22,12 @@
 #include "MIDITrigger.h"
 #include "HostSyncPulse.h"
 #include "DelayLine.h"
+#include "ThreeBandSplitter.h"
 #include "../parameters/CompressorParameterAttachment.h"
 #include "../metering/LevelMeterData.h"
 #include <vector>
 #include <array>
+#include <atomic>
 
 class CompressorEngine
 {
@@ -58,6 +60,16 @@ public:
     // at silence, held until the new path is primed, then faded back in.
     static constexpr double kTransitionFadeMs = 10.0;
 
+    // For the display (message thread): the trigger level in dB after level, EQ
+    // and auto threshold, and how far auto threshold has moved the threshold.
+    float getTriggerLevelDB() const { return displayTriggerDB.load (std::memory_order_relaxed); }
+    float getThresholdOffsetDB() const { return displayOffsetDB.load (std::memory_order_relaxed); }
+
+    // The trigger signal of the last block after the sidechain EQ, for the
+    // analyzer (audio thread, right after process()).
+    const juce::AudioBuffer<float>& getTriggerSignal() const { return scEQBuffer; }
+    int getNumTriggerSamples() const { return numTriggerSamples; }
+
     // Auto gain (static, Pro-C style): makeup in dB for the current curve.
     static float computeStaticAutoGainDB (float threshold, float ratio, float knee, float range, int style);
 
@@ -74,6 +86,11 @@ private:
     // Latency-changing settings (lookahead, oversampling) requested by the
     // parameters vs. the ones the audio path currently runs with.
     int computeTargetLookahead (const CompressorParameters& params) const;
+    void prepareTriggerGains (const juce::AudioBuffer<float>& trigger, int numSamples, bool isPulse);
+    void renderAuditionedPulse (float* output, int numSamples);
+    void resetBands();
+    bool isTTM() const { return cachedParams.style == (int) CompressorStyle::TTM; }
+    template <typename Fn> void forEachCore (Fn&& fn);
     bool latencyChangePending() const;
     void applyLatencyChange();   // switches to the targets (at silence)
     void applyTransitionGain (juce::AudioBuffer<float>& buffer);
@@ -96,7 +113,13 @@ private:
 
     // Per-channel compressor cores (L, R)
     std::array<CompressorCore, 2> cores;
-    std::array<SidechainEQ, 2> sidechainEQ;
+    SidechainEQ sidechainEQ;
+
+    // TTM compresses three bands on their own. The low band uses `cores`.
+    std::array<std::array<CompressorCore, 2>, ThreeBandSplitter::kNumBands - 1> upperCores;
+    std::array<ThreeBandSplitter, 2> audioBands, triggerBands;
+    std::array<ThreeBandPhase, 2> dryPhase;
+    bool ttmRunning = false;
 
     Oversampler oversampler;     // main signal
     Oversampler scOversampler;   // external sidechain (same filters => same latency)
@@ -110,22 +133,41 @@ private:
     int lookaheadWritePos = 0;
     int lookaheadSamples = 0;   // at host rate
 
+    // Delays the trigger when a fixed maximum lookahead is longer than the
+    // lookahead in use (oversampled rate)
+    std::array<std::vector<float>, 2> triggerDelay;
+    int triggerDelayPos = 0;
+
     // Dry path, delayed by the total latency so mix/delta stay aligned
     juce::AudioBuffer<float> dryBuffer;
     DelayLine dryDelay;
 
     // Post-SC-EQ sidechain buffer for enhanced audition (host rate)
     juce::AudioBuffer<float> scEQBuffer;
+    int numTriggerSamples = 0;
+    DelayLine auditionDelay;
+    double pulseTonePhase = 0.0;
+
+    // Gain per host sample that the compression applied, for Audition Triggering
+    juce::AudioBuffer<float> appliedGain;
+
+    // Trigger gain per host sample: sidechain level and auto threshold
+    std::vector<float> triggerGain;
 
     // MIDI trigger / host sync envelope buffer (mono, host rate)
     std::vector<float> triggerBuffer;
 
     // Smoothed gains (zipper-free automation)
-    juce::SmoothedValue<float> inGainL, inGainR, outGainL, outGainR, wetGainSm, mixSm;
+    juce::SmoothedValue<float> inGainL, inGainR, outGainL, outGainR, wetGainSm, mixSm,
+                               wetPanA, wetPanB, dryGainSm, scLevelSm;
+    std::array<juce::SmoothedValue<float>*, 10> smoothers()
+    {
+        return { &inGainL, &inGainR, &outGainL, &outGainR, &wetGainSm, &mixSm, &wetPanA, &wetPanB, &dryGainSm, &scLevelSm };
+    }
 
     // Current parameters (cached)
     CompressorParameters cachedParams;
-    float effectiveThreshold = -20.0f;
+    std::atomic<float> displayTriggerDB { -100.0f }, displayOffsetDB { 0.0f };
 
     // Applied gain change (after linking / M-S routing) for metering
     float meterGRL = 0.0f, meterGRR = 0.0f;

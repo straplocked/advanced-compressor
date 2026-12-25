@@ -12,27 +12,26 @@ A professional dynamics compressor audio plugin built with [JUCE 8](https://juce
 - **14 Compression Styles** -- Clean, Classic, Opto, Vocal, Mastering, Bus, Punch, Pumping, Versatile, Smooth, Op-El, Vari-Mu, Upward, TTM -- each with distinct detection modes, ballistics, and character
 - **Character Saturation** -- Tube, Diode, and Bright modes with adjustable Drive (0-24 dB)
 - **Soft-Knee Compression** with adjustable knee width (0-72 dB) and range limiting
-- **6-Band Sidechain EQ** -- low cut, low shelf, two bell bands, high shelf, high cut with full frequency/gain/slope control
-- **External Sidechain** input with audition mode
-- **Mid/Side Processing** -- 5 stereo modes: Normal, Mid, Side, M>S, S>M
+- **6-Band Sidechain EQ** -- an interactive graph with 11 shapes incl. brickwall, slopes up to 96 dB/oct, on stereo, left, right, mid or side
+- **Triggers** -- the track, an external sidechain, MIDI notes or tempo-synced pulses, with level and listen
+- **Mid/Side Processing** -- 5 stereo modes: Normal, Mid, Side, M>S, S>M, with adjustable amount
 - **Stereo Link** -- 0-100% continuously variable between dual-mono and linked
 - **Lookahead** up to 20 ms with automatic latency compensation
 - **Oversampling** -- 1x, 2x, 4x, 8x, 16x, or 32x for reduced aliasing on aggressive settings
-- **Auto Threshold** -- slow RMS follower for level-independent compression
+- **Auto Threshold** -- compresses quiet and loud takes alike
 - **Auto Gain** makeup compensation
-- **Dry/Wet Mix** -- 0-200% range for parallel compression
+- **Dry/Wet Mix** -- 0-200%, plus separate dry gain and wet pan for parallel compression
+- **Hear GR** -- listen to exactly what is being compressed
 - **Undo/Redo** with full parameter history
 - **Track Link** -- shares this track's spectrum, so the Clashes panel of Advanced EQ and Advanced MB can show where tracks mask each other. Display only
 - **A/B Comparison** -- instantly switch between two parameter snapshots
 - **Delta Listen** mode -- monitor only the difference between wet and dry
-- **MIDI Trigger** -- external MIDI-driven compression triggering
 - **Real-Time Spectrum Analyzer** with pre/post display
 - **19 Factory Presets** across Vocal, Drums, Bus, Mastering, and Creative categories
 - **Input/Output Gain and Pan** controls
 - **Hover Help** -- hold your cursor over any control for 1.3 seconds to see a contextual tooltip
-- **Host-Synced Rhythmic Compression** -- tempo-synced triggering with square, triangle, sine, and sawtooth shapes
-- **Collapsible Sidechain Drawer** -- animated expand/collapse panel for the 6-band SC EQ
-- **Pro-C 3 Inspired Layout** -- two-tier control panel with large primary knobs and compact secondary controls, meters on the right
+- **Host-Synced Rhythmic Compression** -- tempo-synced triggering with square, triangle, sine, and sawtooth shapes, free speed and length
+- **Three tabs** -- Basic, Advanced and Sidechain, plus a Mini view with controls and slim meters only
 
 ## Compression Styles
 
@@ -51,7 +50,7 @@ A professional dynamics compressor audio plugin built with [JUCE 8](https://juce
 | **Op-El** | RMS | Feedforward | Gain-dependent attack (warm opto-tube) |
 | **Vari-Mu** | RMS | Feedback | Variable ratio with signal level |
 | **Upward** | RMS | Feedforward | Boosts signals below threshold |
-| **TTM** | RMS | Feedforward | Combined downward + upward compression |
+| **TTM** | RMS | Feedforward | Downward + upward compression in three bands |
 
 ## Character Modes
 

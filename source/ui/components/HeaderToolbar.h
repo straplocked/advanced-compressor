@@ -30,6 +30,11 @@ public:
     void presetChanged() override;
 
     std::function<void()> onPresetNameClicked;
+    std::function<void (bool)> onCompactChanged;
+
+    void setCompact (bool compact) { compactButton.setToggleState (compact, juce::dontSendNotification); }
+    void updateABText();
+
 
 private:
     AdvancedCompressorProcessor& processor;
@@ -50,11 +55,13 @@ private:
     juce::TextButton abButton { "A" };
     juce::TextButton copyABButton { "A>B" };
     juce::TextButton midiLearnButton { "MIDI" };
+    juce::TextButton bypassButton { "Bypass" };
+    juce::TextButton compactButton { "Mini" };
 
     // APVTS attachments
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> deltaAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> deltaAttachment, bypassAttachment;
 
-    void showPresetMenu();
+    void showSaveMenu();
     void showSaveDialog();
     void updatePresetName();
 

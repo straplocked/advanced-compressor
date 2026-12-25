@@ -44,7 +44,12 @@ public:
     void mouseDown (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
 
+    // Each new meter frame with the meter range in dB. Called also while the
+    // display is hidden: the frames have only one reader.
+    std::function<void (const MeterFrame&, float)> onMeterFrame;
+
 private:
+    void updateSpectrum();
     AdvancedCompressorProcessor& processor;
 
     KneeDisplay kneeDisplay;

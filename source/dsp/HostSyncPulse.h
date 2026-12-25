@@ -14,154 +14,86 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <cmath>
 
-// Generates tempo-synchronized sidechain pulses using host transport info.
-// Reads BPM and position from AudioPlayHead and outputs a shaped pulse
-// at configurable note divisions.
-
+// Tempo-synced trigger pulses. The position in the pulse comes straight from
+// the host's song position at every sample, so the pulses stay on the beat and
+// do not depend on the buffer size.
 class HostSyncPulse
 {
 public:
-    HostSyncPulse() = default;
+    void prepare (double sampleRate) { sr = sampleRate; }
 
-    void prepare (double sampleRate)
-    {
-        sr = sampleRate;
-        reset();
-    }
-
-    void reset()
-    {
-        phase = 0.0;
-        lastPpqPosition = -1.0;
-    }
-
-    // Division indices match getSyncDivisionNames():
-    // 0=1/1, 1=1/2, 2=1/4, 3=1/8, 4=1/16, 5=1/32,
-    // 6=1/4 D, 7=1/8 D, 8=1/4 T, 9=1/8 T
+    // Division indices match getSyncDivisionNames()
     void setDivision (int divIndex) { division = divIndex; }
 
-    // Shape indices match getSyncShapeNames():
-    // 0=Square, 1=Triangle, 2=Sine, 3=Sawtooth
+    // Shape indices match getSyncShapeNames(): Square, Triangle, Sine, Sawtooth
     void setShape (int shapeIndex) { shape = shapeIndex; }
 
-    // Generate a block of sync pulse samples using host transport info.
-    // playHead may be null (produces silence).
-    void processBlock (juce::AudioPlayHead* playHead, float* output, int numSamples)
-    {
-        double bpm = 120.0;
-        double ppqPosition = 0.0;
-        bool isPlaying = false;
+    // Speed of the pulses in percent of the division (50-200): 66.7 gives
+    // dotted notes, 150 triplets.
+    void setSpeed (float percent) { speed = juce::jlimit (0.5, 2.0, percent / 100.0); }
 
+    // How much of each period the pulse fills, in percent. The three shapes
+    // that rise or fall need the whole period at 50 %.
+    void setLength (float percent) { length = juce::jlimit (0.01, 1.0, percent / 100.0); }
+
+    // Writes numSamples of the pulse (0..1), starting startSample into the
+    // host's block. Silent while the host is stopped or gives no position.
+    void processBlock (juce::AudioPlayHead* playHead, float* output, int numSamples, int startSample = 0)
+    {
+        double bpm = 0.0, ppq = 0.0;
+        bool playing = false;
         if (playHead != nullptr)
         {
-            auto posInfo = playHead->getPosition();
-            if (posInfo.hasValue())
+            if (const auto position = playHead->getPosition())
             {
-                if (posInfo->getBpm().hasValue())
-                    bpm = *posInfo->getBpm();
-                if (posInfo->getPpqPosition().hasValue())
-                    ppqPosition = *posInfo->getPpqPosition();
-                isPlaying = posInfo->getIsPlaying();
+                bpm = position->getBpm().orFallback (120.0);
+                playing = position->getIsPlaying() && position->getPpqPosition().hasValue();
+                ppq = position->getPpqPosition().orFallback (0.0);
             }
         }
 
-        if (!isPlaying || bpm <= 0.0)
+        if (! playing || bpm <= 0.0)
         {
             std::fill (output, output + numSamples, 0.0f);
-            phase = 0.0;
             return;
         }
 
-        // Convert division to beats
-        double beatsPerPulse = divisionToBeats();
-
-        // Frequency of the pulse in Hz
-        double pulseFreqHz = (bpm / 60.0) / beatsPerPulse;
-
-        // Phase increment per sample
-        double phaseInc = pulseFreqHz / sr;
-
-        // Sync phase to host position
-        if (lastPpqPosition < 0.0)
-        {
-            // First call: align phase to ppq
-            phase = std::fmod (ppqPosition / beatsPerPulse, 1.0);
-        }
-        else
-        {
-            // Subsequent calls: drift correction
-            double expectedPhase = std::fmod (ppqPosition / beatsPerPulse, 1.0);
-            double phaseDiff = expectedPhase - phase;
-            if (phaseDiff > 0.5) phaseDiff -= 1.0;
-            if (phaseDiff < -0.5) phaseDiff += 1.0;
-            // Gentle correction over the block
-            phase += phaseDiff * 0.1;
-        }
-
-        lastPpqPosition = ppqPosition;
-
+        const double beatsPerSample = bpm / (60.0 * sr);
+        const double pulsesPerBeat = speed / divisionToBeats();
         for (int i = 0; i < numSamples; ++i)
         {
-            output[i] = computeShape (phase);
-            phase += phaseInc;
-            if (phase >= 1.0)
-                phase -= 1.0;
+            const double pulses = (ppq + (startSample + i) * beatsPerSample) * pulsesPerBeat;
+            output[i] = computeShape (pulses - std::floor (pulses));
         }
     }
 
 private:
     double divisionToBeats() const
     {
-        switch (division)
-        {
-            case 0:  return 4.0;     // 1/1 (whole note = 4 beats)
-            case 1:  return 2.0;     // 1/2
-            case 2:  return 1.0;     // 1/4
-            case 3:  return 0.5;     // 1/8
-            case 4:  return 0.25;    // 1/16
-            case 5:  return 0.125;   // 1/32
-            case 6:  return 1.5;     // 1/4 dotted
-            case 7:  return 0.75;    // 1/8 dotted
-            case 8:  return 2.0 / 3.0;  // 1/4 triplet
-            case 9:  return 1.0 / 3.0;  // 1/8 triplet
-            default: return 1.0;
-        }
+        constexpr double beats[] = { 4.0, 2.0, 1.0, 0.5, 0.25, 0.125,   // 1/1 ... 1/32
+                                     1.5, 0.75, 2.0 / 3.0, 1.0 / 3.0 }; // dotted, triplets
+        return division >= 0 && division < 10 ? beats[division] : 1.0;
     }
 
-    float computeShape (double ph) const
+    float computeShape (double phase) const
     {
-        // ph is 0..1 representing one pulse cycle
-        // Output is 0..1 where 1 = full trigger
+        if (shape == 0)
+            return phase < length ? 1.0f : 0.0f;
+
+        const double p = phase / (2.0 * length);
+        if (p >= 1.0)
+            return 0.0f;
         switch (shape)
         {
-            case 0:  // Square: first 50% is high, rest is low
-                return ph < 0.5 ? 1.0f : 0.0f;
-
-            case 1:  // Triangle: ramp up then down
-            {
-                if (ph < 0.5)
-                    return (float) (1.0 - ph * 2.0);
-                else
-                    return (float) ((ph - 0.5) * 2.0);
-            }
-
-            case 2:  // Sine: half-sine pulse (positive half)
-            {
-                float val = (float) std::sin (ph * 3.14159265358979323846);
-                return val * val;  // raised sine for smoother pulse
-            }
-
-            case 3:  // Sawtooth: starts high, ramps down
-                return (float) (1.0 - ph);
-
-            default:
-                return 0.0f;
+            case 1:  return (float) std::abs (1.0 - 2.0 * p);
+            case 2:  { const double s = std::sin (p * juce::MathConstants<double>::pi); return (float) (s * s); }
+            case 3:  return (float) (1.0 - p);
+            default: return 0.0f;
         }
     }
 
     double sr = 48000.0;
-    double phase = 0.0;
-    double lastPpqPosition = -1.0;
+    double speed = 1.0, length = 0.5;
     int division = 2;   // default 1/4
     int shape = 0;      // default Square
 };

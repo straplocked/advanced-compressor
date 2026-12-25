@@ -96,4 +96,12 @@ namespace CompressorMath
 
         return boostDB;
     }
+
+    // TTM lifts every band on its own, so an empty band would bring up hiss:
+    // the boost stops at 30 dB and fades out between -60 and -80 dB.
+    inline float limitTTMBoost (float boostDB, float inputDB)
+    {
+        const float open = std::clamp ((inputDB + 80.0f) / 20.0f, 0.0f, 1.0f);
+        return std::min (boostDB, 30.0f) * open;
+    }
 }

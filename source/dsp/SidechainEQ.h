@@ -11,79 +11,93 @@
 
 #pragma once
 
-#include "SVFFilter.h"
+#include <juce_core/juce_core.h>
 #include <array>
 #include <cmath>
 
+/** One band of the sidechain EQ. Every band can take any shape; the defaults
+    of the six bands are the fixed shapes they had in older versions. */
+struct SidechainBand
+{
+    enum Shape { Bell = 0, LowShelf, HighShelf, LowCut, HighCut, Notch, BandPass, TiltShelf, AllPass,
+                 BrickwallLowCut, BrickwallHighCut };
+    enum Channel { Stereo = 0, Left, Right, Mid, Side };
+
+    bool on = false;
+    float freq = 1000.0f;
+    float gain = 0.0f;      // dB
+    float q = 1.0f;         // bandwidth; for cuts the resonance, where 1 is none
+    int slope = 1;          // cuts only: 6, 12, 24, 48, 96 dB/oct
+    int shape = Bell;
+    int channel = Stereo;
+
+    static bool usesGain (int s)  { return s == Bell || s == LowShelf || s == HighShelf || s == TiltShelf; }
+    static bool usesSlope (int s) { return s == LowCut || s == HighCut; }
+    static bool usesQ (int s)     { return s < BrickwallLowCut; }
+
+    /** True when the band changes the signal. */
+    bool isActive() const { return on && (! usesGain (shape) || std::abs (gain) > 0.01f); }
+
+    bool operator== (const SidechainBand&) const = default;
+};
+
+/** The EQ in front of the detector: six bands of any shape, each on the
+    stereo signal or only on the left, right, mid or side channel. The sidechain
+    panel draws its curves with the same class. */
 class SidechainEQ
 {
 public:
-    static constexpr int kMaxCascadeSections = 8; // 96 dB/oct = order 16 = 8 biquads
+    static constexpr int kNumBands = 6;
+    static constexpr int kMaxSections = 8;      // 96 dB/oct = 8 sections, brickwall = 7
 
-    SidechainEQ() = default;
-
+    /** Sets the sample rate and clears the signal state. */
     void prepare (double sampleRate);
     void reset();
 
-    // Band 1: Low Cut (HP) with variable slope
-    void setLowCut (float freq, bool enabled, int slopeIndex);
+    void setBand (int index, const SidechainBand& settings);
+    const SidechainBand& getBand (int index) const { return bands[(size_t) index].settings; }
 
-    // Band 2: Low Shelf
-    void setLowShelf (float freq, float gainDB, bool enabled);
+    /** Filters one stereo sample in place. */
+    void processStereo (float& left, float& right);
+    float processMono (float input);
 
-    // Band 3: Bell 1
-    void setBand1 (float freq, float gainDB, float q);
-
-    // Band 4: Bell 2
-    void setBand2 (float freq, float gainDB, float q);
-
-    // Band 5: High Shelf
-    void setHighShelf (float freq, float gainDB, bool enabled);
-
-    // Band 6: High Cut (LP) with variable slope
-    void setHighCut (float freq, bool enabled, int slopeIndex);
-
-    float processSample (float input);
-    void process (float* buffer, int numSamples);
+    /** Response of one band in dB (0 when it is off). */
+    double getBandMagnitude (int index, double freq) const;
 
 private:
-    void configureCascade (SVFFilter* sections, int& numActive,
-                           FilterType type, float freq, int slopeIndex);
+    /** Two-pole (or one-pole) state variable filter with free output mix:
+        output = n2 * highpass + n1 * bandpass + n0 * lowpass. */
+    struct Section
+    {
+        double g = 0.0, k = 1.0, a1 = 0.0, a2 = 0.0, a3 = 0.0;
+        double m0 = 1.0, m1 = 0.0, m2 = 0.0;
+        double n0 = 1.0, n1 = 0.0, n2 = 1.0;
+        bool onePole = false;
+        std::array<double, 2> s1 {}, s2 {};     // one state per channel
 
-    // Butterworth Q values for cascaded second-order sections
-    static constexpr double kButterworthQ_Order2[] = { 0.7071 };
-    static constexpr double kButterworthQ_Order4[] = { 0.5412, 1.3066 };
-    static constexpr double kButterworthQ_Order8[] = { 0.5098, 0.6013, 0.8999, 2.5629 };
-    static constexpr double kButterworthQ_Order16[] = { 0.5024, 0.5224, 0.5669, 0.6468,
-                                                         0.7845, 1.0353, 1.6056, 5.1258 };
+        void set (double sampleRate, double hz, double damping, double lp, double bp, double hp);
+        void setOnePole (double sampleRate, double hz, bool highPass);
+        double process (double x, size_t channel);
+        double magnitude (double sampleRate, double hz) const;
+        void reset() { s1 = {}; s2 = {}; }
+    };
 
-    // Low Cut cascade
-    std::array<SVFFilter, kMaxCascadeSections> lcSections;
-    int numLCActive = 0;
-    bool lcEnabled = false;
+    struct Band
+    {
+        SidechainBand settings;
+        std::array<Section, kMaxSections> sections;
+        int numSections = 0;
+        double gain = 1.0;
+        bool configured = false;
 
-    // Low Shelf
-    SVFFilter lowShelfFilter;
-    bool lsEnabled = false;
-    float lsGain = 0.0f;
+        double process (double x, size_t channel);
+    };
 
-    // Band 1 (Bell)
-    SVFFilter band1Filter;
-    float band1Gain = 0.0f;
+    void configure (Band& band);
+    void updateActive();
 
-    // Band 2 (Bell)
-    SVFFilter band2Filter;
-    float band2Gain = 0.0f;
-
-    // High Shelf
-    SVFFilter highShelfFilter;
-    bool hsEnabled = false;
-    float hsGain = 0.0f;
-
-    // High Cut cascade
-    std::array<SVFFilter, kMaxCascadeSections> hcSections;
-    int numHCActive = 0;
-    bool hcEnabled = false;
-
+    std::array<Band, kNumBands> bands;
+    std::array<int, kNumBands> active {};
+    int numActive = 0;
     double currentSampleRate = 44100.0;
 };

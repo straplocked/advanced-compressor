@@ -13,111 +13,81 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "Knob.h"
 #include "SidechainMeterRing.h"
 #include "SidechainPanel.h"
 #include "../../parameters/ParameterIDs.h"
 
 class AdvancedCompressorProcessor;
 
-class BottomControlStrip : public juce::Component
+class BottomControlStrip : public juce::Component,
+                           private juce::Timer
 {
 public:
     explicit BottomControlStrip (AdvancedCompressorProcessor& processor);
-    ~BottomControlStrip() override;
 
     void paint (juce::Graphics& g) override;
     void resized() override;
 
-    void setGainReduction (float grDB);
+    enum Tab { basic = 0, advanced, sidechain };
+    void setActiveTab (int tab);
+    int getActiveTab() const { return activeTab; }
+
+    // The sidechain tab has a graph and wants more room
+    int getPreferredHeight() const { return activeTab == sidechain ? 330 : 200; }
+    std::function<void()> onTabChanged;
 
 private:
+    using APVTS = juce::AudioProcessorValueTreeState;
+
+    void timerCallback() override;
+    void updateStereoKnob();
+    void addToggle (juce::Component& parent, juce::TextButton& button, const char* parameterID, const char* helpID,
+                    juce::Colour onColour);
+    void addCombo (juce::Component& parent, juce::ComboBox& box, const juce::StringArray& items, const char* parameterID,
+                   const char* helpID);
+    void addLabel (juce::Component& parent, juce::Label& label, const juce::String& text, float size,
+                   juce::Justification justification);
+
     AdvancedCompressorProcessor& processor;
 
-    // ========== Tab bar ==========
-    juce::TextButton basicTab { "Basic" };
-    juce::TextButton advancedTab { "Advanced" };
-    juce::TextButton sidechainTab { "Sidechain" };
+    juce::TextButton basicTab { "Basic" }, advancedTab { "Advanced" }, sidechainTab { "Sidechain" };
     int activeTab = 0;
-    void setActiveTab (int tab);
 
-    // ========== Tab containers ==========
-    juce::Component basicPanel;
-    juce::Component advancedPanel;
-    juce::Component sidechainContent;
+    // Fixed parts of the layout; the panels hold the controls of each tab
+    juce::Component basicPanel, advancedPanel;
     SidechainPanel sidechainPanel;
 
-    // ========== Basic tab: Primary knobs (large) ==========
-    juce::Slider thresholdSlider, ratioSlider, attackSlider, releaseSlider, mixSlider, outputGainSlider;
-    juce::Label thresholdTitle, ratioTitle, attackTitle, releaseTitle, mixTitle, outputGainTitle;
-    juce::Label thresholdValue, ratioValue, attackValue, releaseValue, mixValue, outputGainValue;
+    // Basic
+    LabelledKnob threshold, ratio, attack, release, mix, outputGain;
     SidechainMeterRing thresholdRing;
-
-    // Style selector (centered)
     juce::ComboBox styleSelector;
     juce::Label styleLabel;
+    juce::TextButton analyzerButton { "Analyzer" }, autoGainButton { "Auto Gain" }, autoReleaseButton { "Auto Release" };
 
-    // Basic tab buttons
-    juce::TextButton analyzerButton { "Analyzer" };
-    juce::TextButton autoGainButton { "Auto Gain" };
-    juce::TextButton autoReleaseButton { "Auto Release" };
+    // Advanced
+    LabelledKnob knee, range, hold, lookahead;
+    LabelledKnob wetGain, wetPan, dryGain, stereoLink, msAmount;
+    LabelledKnob inputGain, inputPan, outputPan, charDrive;
+    juce::ComboBox stereoMode, wetPanMode, charMode, charRoute;
+    juce::Label stereoModeLabel, wetPanModeLabel, charModeLabel, charRouteLabel;
 
-    // ========== Advanced tab: Secondary controls (compact) ==========
-    // Group A: Dynamics refinement
-    juce::Slider kneeSlider, rangeSlider, holdSlider, lookaheadSlider;
-    juce::Label kneeTitle, rangeTitle, holdTitle, lookaheadTitle;
-    juce::Label kneeValue, rangeValue, holdValue, lookaheadValue;
+    // Always visible
+    juce::ComboBox oversample, maxLookahead, meterScale;
+    juce::Label oversampleLabel, maxLookaheadLabel, meterScaleLabel;
+    juce::TextButton autoThresholdButton { "Auto Thr" }, hearTriggerButton { "Hear GR" }, analyzerPreButton { "Pre" };
 
-    // Group B: Output/stereo
-    juce::Slider wetGainSlider, stereoLinkSlider;
-    juce::ComboBox stereoModeSelector;
-    juce::Label wetGainTitle, stereoLinkTitle, stereoModeLabel;
-    juce::Label wetGainValue, stereoLinkValue;
+    // Right-click on Auto Thr: keep it when presets change
+    struct LockMenu : juce::MouseListener
+    {
+        explicit LockMenu (BottomControlStrip& s) : owner (s) {}
+        void mouseDown (const juce::MouseEvent& e) override;
+        BottomControlStrip& owner;
+    } lockMenu { *this };
+    void updateLockText();
 
-    // Group C: Input/character
-    juce::Slider inputGainSlider, charDriveSlider;
-    juce::ComboBox charModeSelector;
-    juce::Label inputGainTitle, charDriveTitle, charModeLabel;
-    juce::Label inputGainValue, charDriveValue;
-
-    // Utility strip
-    juce::ComboBox oversampleSelector;
-    juce::ComboBox meterScaleSelector;
-    juce::TextButton autoThreshButton { "Auto Thr" };
-    juce::TextButton midiTriggerButton { "MIDI Trg" };
-    juce::TextButton analyzerPreButton { "Pre" };
-    juce::Label oversampleLabel, meterScaleLabel;
-
-    // ========== APVTS Attachments ==========
-    // Basic tab
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> thresholdAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> ratioAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attackAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> releaseAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> mixAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> outputGainAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> styleAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> analyzerAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> autoGainAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> autoReleaseAttach;
-
-    // Advanced tab
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> kneeAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> rangeAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> holdAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> lookaheadAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> wetGainAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> stereoLinkAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> stereoModeAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputGainAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> charDriveAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> charModeAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> oversampleAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> meterScaleAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> autoThreshAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> midiTriggerAttach;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> analyzerPreAttach;
-
-    void updateValueLabels();
+    std::vector<std::unique_ptr<APVTS::ButtonAttachment>> buttonAttachments;
+    std::vector<std::unique_ptr<APVTS::ComboBoxAttachment>> comboAttachments;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BottomControlStrip)
 };

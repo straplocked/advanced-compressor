@@ -12,56 +12,80 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
-#include <juce_audio_processors/juce_audio_processors.h>
-#include <array>
-#include <atomic>
-#include "../../dsp/SVFFilter.h"
+#include "../../analyzer/SpectrumAnalyzer.h"
 #include "../../dsp/SidechainEQ.h"
+#include <pfs_core/pfs_core.h>
+#include <array>
+#include <functional>
 
+class AdvancedCompressorProcessor;
+
+// The sidechain EQ as a graph: the spectrum of the trigger signal, the six
+// bands and their sum. Bands are edited right in the graph:
+//   drag a dot       frequency and gain (Shift: fine)
+//   wheel            Q, or the slope of a cut
+//   double-click     adds a band; near the left or right edge a cut
+//   Alt-click        switches a band off and on
+//   Delete           switches the selected band off
+//   right-click      shape, slope, channel, reset
 class SidechainEQDisplay : public juce::Component,
-                            public juce::Timer,
-                            private juce::AudioProcessorValueTreeState::Listener
+                           private juce::Timer
 {
 public:
-    explicit SidechainEQDisplay (juce::AudioProcessorValueTreeState& apvts);
-    ~SidechainEQDisplay() override;
+    explicit SidechainEQDisplay (AdvancedCompressorProcessor& processor);
 
     void paint (juce::Graphics& g) override;
     void resized() override;
-    void timerCallback() override;
-    void parameterChanged (const juce::String& parameterID, float newValue) override;
+    void visibilityChanged() override;
+
+    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseExit (const juce::MouseEvent& e) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent& e) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override;
+    bool keyPressed (const juce::KeyPress& key) override;
+
+    int getSelectedBand() const { return selected; }
+    void selectBand (int band);
+    std::function<void()> onSelectionChanged;
+
+    static juce::Colour bandColour (int band);
 
 private:
+    void timerCallback() override;
     void rebuildCurves();
-    void configureCascade (SVFFilter* sections, int& numActive,
-                            FilterType type, float freq, int slopeIndex);
+    void setParameter (const char* id, float value, bool asGesture = true);
+    juce::RangedAudioParameter* parameter (const char* id) const;
+    void addBandAt (juce::Point<float> position);
+    void resetBand (int band);
+    void showBandMenu (int band);
 
+    juce::Point<float> dotPosition (int band) const;
+    int bandAt (juce::Point<float> position) const;
+    // A band that is off shows only while it is selected
+    bool isBandVisible (int band) const { return band == selected || curves.getBand (band).on; }
     float freqToX (float freq) const;
+    float xToFreq (float x) const;
     float dbToY (float dB) const;
+    float yToDb (float y) const;
 
-    juce::AudioProcessorValueTreeState& apvts;
+    AdvancedCompressorProcessor& processor;
+    SidechainEQ curves;                 // only for its response
+    std::array<juce::Path, SidechainEQ::kNumBands> bandPaths;
+    juce::Path totalPath, totalFill;
 
-    // UI-thread-only filter instances for response computation
-    std::array<SVFFilter, SidechainEQ::kMaxCascadeSections> lcFilters;
-    std::array<SVFFilter, SidechainEQ::kMaxCascadeSections> hcFilters;
-    SVFFilter lsFilter, band1Filter, band2Filter, hsFilter;
-    int numLCActive = 0, numHCActive = 0;
+    SpectrumAnalyzer spectrum;
+    pfs::SpectrumVisualiser visualiser;
 
-    // Cached paths
-    juce::Path totalCurvePath;
-    juce::Path totalFillPath;
-    std::array<juce::Path, 6> bandPaths;
+    int selected = 2;
+    int hovered = -1;
+    bool dragging = false;
+    juce::Point<float> dragStart;
+    bool curvesDirty = true;
 
-    // Display state
-    std::atomic<bool> dirty { true };
-    float displayWidth = 0.0f;
-    float displayHeight = 0.0f;
-
-    static constexpr float kFreqMin = 20.0f;
-    static constexpr float kFreqMax = 20000.0f;
-    static constexpr float kDBRange = 30.0f;
-    static constexpr int kNumPoints = 512;
-    static constexpr double kDisplaySampleRate = 48000.0;
+    static constexpr float kRangeDB = 18.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SidechainEQDisplay)
 };

@@ -78,6 +78,16 @@ Users can save and manage custom presets. Presets are stored as XML files in the
 | Windows | `%APPDATA%/AdvancedCompressor/Presets/` |
 | Linux | `~/.config/AdvancedCompressor/Presets/` |
 
+### What a preset changes
+
+Loading a preset sets everything about the sound, sidechain EQ and triggers included. It
+leaves the settings of the instance alone: bypass, delta, listening modes, external
+sidechain, oversampling, maximum lookahead, analyzer, meters and compact mode. Right-click
+**Auto Thr** to keep that switch as well.
+
+The menu of the save button also copies all settings to the clipboard, pastes them into
+another instance, and makes them the start settings of new instances.
+
 ### PresetManager API
 
 ```cpp

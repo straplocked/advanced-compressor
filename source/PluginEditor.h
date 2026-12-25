@@ -13,6 +13,7 @@
 
 #include "PluginProcessor.h"
 #include "ui/components/CompressorDisplay.h"
+#include "ui/components/CompactMeters.h"
 #include "ui/components/BottomControlStrip.h"
 #include "ui/components/HeaderToolbar.h"
 #include "ui/components/PresetBrowserPanel.h"
@@ -29,15 +30,34 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool keyPressed (const juce::KeyPress& key) override;
+
+    // Compact: controls and slim meters only
+    void setCompact (bool shouldBeCompact);
+    bool isCompact() const { return compact; }
+    BottomControlStrip& getControlStrip() { return controlStrip; }
 
 private:
+    void updateSizeLimits();
+    int getStripHeight() const;
+    int getCompactHeight() const;
+
+    AdvancedCompressorProcessor& compressor;
     AdvancedCompressorLookAndFeel lookAndFeel;
 
     HeaderToolbar headerToolbar;
     CompressorDisplay compressorDisplay;
+    CompactMeters compactMeters;
     BottomControlStrip controlStrip;
     PresetBrowserPanel presetBrowser;
     HelpOverlay helpOverlay;
+
+    bool compact = false;
+    juce::ParameterAttachment compactAttachment;
+    int fullHeight = 0;             // to go back to from compact mode
+
+    static constexpr int kHeaderHeight = 36;
+    static constexpr int kMinWidth = 860, kMaxWidth = 1800, kMinHeight = 495, kMaxHeight = 1350;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AdvancedCompressorEditor)
 };

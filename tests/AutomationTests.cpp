@@ -40,10 +40,16 @@ namespace
             ParamIDs::kCompStyle, ParamIDs::kDelta, ParamIDs::kSCAudition, ParamIDs::kSCExternal,
             ParamIDs::kMIDITrigger, ParamIDs::kHostSync, ParamIDs::kSyncDiv, ParamIDs::kSyncShape,
             ParamIDs::kCharMode, ParamIDs::kStereoMode, ParamIDs::kAutoGain, ParamIDs::kAutoThresh,
-            ParamIDs::kSCLCOn, ParamIDs::kSCHCOn, ParamIDs::kSCLSOn, ParamIDs::kSCHSOn,
-            ParamIDs::kSCLCSlope, ParamIDs::kSCHCSlope
+            ParamIDs::kTrigAudition, ParamIDs::kWetPanMode, ParamIDs::kCharRoute
         };
-        return ids.contains (id);
+        if (ids.contains (id))
+            return true;
+        // Switches of the sidechain bands: the detector hears another signal
+        for (const auto& band : ParamIDs::kSidechainBands)
+            for (auto* bandID : { band.on, band.slope, band.shape, band.channel })
+                if (id == bandID)
+                    return true;
+        return false;
     }
 
     struct SweepResult

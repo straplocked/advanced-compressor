@@ -13,6 +13,8 @@
 #include "FactoryPresets.h"
 #include "../parameters/ParameterIDs.h"
 #include "../utils/Constants.h"
+#include "../parameters/StateMigration.h"
+#include <juce_gui_basics/juce_gui_basics.h>
 
 PresetManager::PresetManager (juce::AudioProcessorValueTreeState& vts)
     : apvts (vts)
@@ -128,64 +130,102 @@ void PresetManager::applyPreset (int presetIndex)
     notifyListeners();
 }
 
+// Settings that belong to the session or the screen, not to a sound. A preset
+// leaves them alone.
+bool PresetManager::isGlobal (const juce::String& id) const
+{
+    for (auto* global : { ParamIDs::kBypass, ParamIDs::kDelta, ParamIDs::kSCAudition, ParamIDs::kTrigAudition,
+                          ParamIDs::kSCExternal, ParamIDs::kOversample, ParamIDs::kLookaheadMax, ParamIDs::kAnalyzerOn,
+                          ParamIDs::kAnalyzerPre, ParamIDs::kCompactMode, ParamIDs::kMeterScale })
+        if (id == global)
+            return true;
+    return lockAutoThreshold && id == ParamIDs::kAutoThresh;
+}
+
+std::unique_ptr<juce::XmlElement> PresetManager::createSettingsXml (const juce::String& name, const juce::String& category) const
+{
+    auto wrapper = std::make_unique<juce::XmlElement> ("AdvancedCompressorPreset");
+    wrapper->setAttribute ("name", name);
+    wrapper->setAttribute ("category", category.isEmpty() ? "User" : category);
+    auto params = apvts.copyState().createXml();
+    params->setTagName ("ParameterState");
+    wrapper->addChildElement (params.release());
+    return wrapper;
+}
+
+bool PresetManager::applySettingsXml (const juce::XmlElement& xml)
+{
+    // The wrapper holds the parameters in a child; older files are the bare state
+    const auto* params = xml.hasTagName ("AdvancedCompressorPreset") ? xml.getChildByName ("ParameterState") : &xml;
+    if (params == nullptr)
+        return false;
+    auto state = juce::ValueTree::fromXml (*params);
+    if (! state.getChildWithName ("PARAM").isValid())
+        return false;
+    StateMigration::upgrade (state);
+
+    resetToDefaults();
+    for (const auto& child : state)
+    {
+        const auto id = child.getProperty ("id").toString();
+        if (auto* p = apvts.getParameter (id); p != nullptr && ! isGlobal (id))
+            p->setValueNotifyingHost (p->convertTo0to1 ((float) child.getProperty ("value")));
+    }
+    return true;
+}
+
 void PresetManager::applyUserPresetFromFile (const juce::File& file)
 {
-    auto xml = juce::XmlDocument::parse (file);
-    if (xml == nullptr) return;
+    if (auto xml = juce::XmlDocument::parse (file))
+        applySettingsXml (*xml);
+}
 
-    // New wrapper format: extract ParameterState child
-    if (xml->getTagName() == "AdvancedCompressorPreset")
-    {
-        if (auto* paramXml = xml->getChildByName ("ParameterState"))
-        {
-            auto newState = juce::ValueTree::fromXml (*paramXml);
-            if (newState.isValid())
-                apvts.replaceState (newState);
-        }
-        return;
-    }
+void PresetManager::copySettings() const
+{
+    juce::SystemClipboard::copyTextToClipboard (createSettingsXml ("Copied settings", "User")->toString());
+}
 
-    // Legacy format: raw APVTS ValueTree
-    auto newState = juce::ValueTree::fromXml (*xml);
-    if (newState.isValid())
-        apvts.replaceState (newState);
+bool PresetManager::pasteSettings()
+{
+    auto xml = juce::XmlDocument::parse (juce::SystemClipboard::getTextFromClipboard());
+    if (xml == nullptr || ! xml->hasTagName ("AdvancedCompressorPreset"))
+        return false;
+
+    bool applied = false;
+    auto load = [&] { applied = applySettingsXml (*xml); };
+    if (undoableChange)
+        undoableChange (load);
+    else
+        load();
+    return applied;
+}
+
+juce::File PresetManager::getUserDefaultFile() const
+{
+    return getUserPresetsDirectory().getSiblingFile ("Default Settings.xml");
+}
+
+bool PresetManager::saveUserDefault() const
+{
+    const auto file = getUserDefaultFile();
+    file.getParentDirectory().createDirectory();
+    return createSettingsXml ("Default", "User")->writeTo (file);
+}
+
+void PresetManager::clearUserDefault() const { getUserDefaultFile().deleteFile(); }
+bool PresetManager::hasUserDefault() const   { return getUserDefaultFile().existsAsFile(); }
+
+void PresetManager::applyUserDefault()
+{
+    if (hasUserDefault())
+        applyUserPresetFromFile (getUserDefaultFile());
 }
 
 void PresetManager::resetToDefaults()
 {
-    auto setParam = [this] (const char* id, float value)
-    {
-        if (auto* p = apvts.getParameter (id))
-            p->setValueNotifyingHost (p->convertTo0to1 (value));
-    };
-
-    setParam (ParamIDs::kThreshold, Constants::kDefaultThreshold);
-    setParam (ParamIDs::kRatio, Constants::kDefaultRatio);
-    setParam (ParamIDs::kKnee, Constants::kDefaultKnee);
-    setParam (ParamIDs::kRange, Constants::kDefaultRange);
-    setParam (ParamIDs::kAttack, Constants::kDefaultAttack);
-    setParam (ParamIDs::kRelease, Constants::kDefaultRelease);
-    setParam (ParamIDs::kHold, Constants::kDefaultHold);
-    setParam (ParamIDs::kLookahead, Constants::kDefaultLookahead);
-    setParam (ParamIDs::kInputGain, 0.0f);
-    setParam (ParamIDs::kOutputGain, 0.0f);
-    setParam (ParamIDs::kWetGain, 0.0f);
-    setParam (ParamIDs::kMix, 100.0f);
-    setParam (ParamIDs::kCharDrive, 0.0f);
-    setParam (ParamIDs::kStereoLink, 100.0f);
-
-    if (auto* p = apvts.getParameter (ParamIDs::kCompStyle))
-        p->setValueNotifyingHost (p->convertTo0to1 (0.0f));
-    if (auto* p = apvts.getParameter (ParamIDs::kCharMode))
-        p->setValueNotifyingHost (p->convertTo0to1 (0.0f));
-    if (auto* p = apvts.getParameter (ParamIDs::kStereoMode))
-        p->setValueNotifyingHost (p->convertTo0to1 (0.0f));
-    if (auto* p = apvts.getParameter (ParamIDs::kAutoGain))
-        p->setValueNotifyingHost (0.0f);
-    if (auto* p = apvts.getParameter (ParamIDs::kAutoThresh))
-        p->setValueNotifyingHost (0.0f);
-    if (auto* p = apvts.getParameter (ParamIDs::kAutoRelease))
-        p->setValueNotifyingHost (0.0f);
+    for (auto* parameter : apvts.processor.getParameters())
+        if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (parameter); p != nullptr && ! isGlobal (p->getParameterID()))
+            p->setValueNotifyingHost (p->getDefaultValue());
 }
 
 void PresetManager::applyPresetData (const CompressorPresetData& data)
@@ -219,7 +259,7 @@ void PresetManager::applyPresetData (const CompressorPresetData& data)
         p->setValueNotifyingHost (p->convertTo0to1 ((float) data.stereoMode));
     if (auto* p = apvts.getParameter (ParamIDs::kAutoGain))
         p->setValueNotifyingHost (data.autoGain ? 1.0f : 0.0f);
-    if (auto* p = apvts.getParameter (ParamIDs::kAutoThresh))
+    if (auto* p = apvts.getParameter (ParamIDs::kAutoThresh); p != nullptr && ! lockAutoThreshold)
         p->setValueNotifyingHost (data.autoThresh ? 1.0f : 0.0f);
     // Preset data predates auto release: presets load with it off.
     if (auto* p = apvts.getParameter (ParamIDs::kAutoRelease))
@@ -236,18 +276,7 @@ bool PresetManager::saveCurrentAsPreset (const juce::String& name, const juce::S
     auto safeName = juce::File::createLegalFileName (name);
     auto file = dir.getChildFile (safeName + ".xml");
 
-    auto state = apvts.copyState();
-    auto paramXml = state.createXml();
-    if (paramXml == nullptr) return false;
-
-    // Wrap in AdvancedCompressorPreset root element with name and category
-    juce::XmlElement wrapper ("AdvancedCompressorPreset");
-    wrapper.setAttribute ("name", name);
-    wrapper.setAttribute ("category", category.isEmpty() ? "User" : category);
-    wrapper.addChildElement (new juce::XmlElement (*paramXml));
-    wrapper.getChildElement (0)->setTagName ("ParameterState");
-
-    if (! wrapper.writeTo (file)) return false;
+    if (! createSettingsXml (name, category)->writeTo (file)) return false;
 
     rebuildPresetList();
 
@@ -383,13 +412,18 @@ bool PresetManager::importPresetFromJSON (const juce::File& file)
     if (paramsObj == nullptr)
         return false;
 
-    // Apply parameter values from JSON
+    // Apply parameter values from JSON; what the file does not name is default
+    resetToDefaults();
+    if (! paramsObj->hasProperty (ParamIDs::kMSAmount))
+        if (auto* p = apvts.getParameter (ParamIDs::kMSAmount))
+            p->setValueNotifyingHost (p->convertTo0to1 (StateMigration::msAmountForOldMode (
+                juce::roundToInt ((double) paramsObj->getProperty (ParamIDs::kStereoMode)))));
     for (auto& prop : paramsObj->getProperties())
     {
         auto paramId = prop.name.toString();
         auto value = (float) (double) prop.value;
 
-        if (auto* param = apvts.getParameter (paramId))
+        if (auto* param = apvts.getParameter (paramId); param != nullptr && ! isGlobal (paramId))
             param->setValueNotifyingHost (param->convertTo0to1 (value));
     }
 

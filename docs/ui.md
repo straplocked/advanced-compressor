@@ -2,32 +2,29 @@
 
 ## Layout
 
-The editor uses a 3-panel layout at a default size of 960x620 pixels, resizable from 750x450 to 1920x1080.
+The editor is a header, the display and a bottom panel with three tabs. Default size 960x620,
+resizable from 860x495 to 1800x1350; the size is kept with the session.
 
-```
-┌──────────────────────────────────────────────────────┐
-│  HeaderToolbar (36 px)                               │
-│  [<][>] [Preset Name] [Save] | [Style] [OS] [Ana]   │
-├──────────────────────────────────────────────────────┤
-│                                                      │
-│  CompressorDisplay (fills remaining height)           │
-│  ┌──────┬──────────────┬──────────────┬──────┐       │
-│  │Input │              │              │Output│       │
-│  │Meter │  KneeDisplay │  GR Display  │Meter │       │
-│  │ L|R  │  (transfer   │  (animated   │ L|R  │       │
-│  │      │   curve +    │   bar +      │      │       │
-│  │      │   operating  │   dB text)   │      │       │
-│  │      │   point)     │              │      │       │
-│  └──────┴──────────────┴──────────────┴──────┘       │
-│         [Spectrum analyzer backdrop]                 │
-│                                                      │
-├──────────────────────────────────────────────────────┤
-│  BottomControlStrip (110 px)                         │
-│  [Threshold] [Ratio] [Knee] [Range] [Attack]         │
-│  [Release] [Hold] [Mix] [Wet] [Link] [Mode]         │
-│  [SC: LC Freq | Band Freq/Gain | HC Freq]            │
-└──────────────────────────────────────────────────────┘
-```
+| Basic | Advanced |
+|---|---|
+| ![Basic tab](images/plugin-screenshot.png) | ![Advanced tab](images/advanced-tab.png) |
+
+| Sidechain | Mini |
+|---|---|
+| ![Sidechain tab](images/sidechain-tab.png) | ![Mini](images/compact-mode.png) |
+
+### Mouse and keyboard
+
+| Action | Effect |
+|--------|--------|
+| Drag / wheel on a knob | change; Shift for fine steps |
+| Double-click a knob | type a value |
+| Cmd/Ctrl-click a knob | back to the default |
+| Alt-drag Threshold, Drive, Wet or Dry | moves the partner (Drive, Threshold, Dry, Wet) the opposite way |
+| Right-click a knob | menu with MIDI learn |
+| `[` and `]` | previous and next preset |
+| Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z | undo, redo |
+| Hold the mouse on the display | freezes the analyzer and labels its peaks |
 
 ## Components
 
@@ -37,15 +34,16 @@ Top bar with plugin title and global controls.
 
 **Source**: `ui/components/HeaderToolbar.h/cpp`
 
-| Element | Type | Function |
-|---------|------|----------|
-| Prev/Next buttons | TextButton | Navigate presets |
-| Preset name | TextButton | Opens preset menu popup |
-| Save button | TextButton | Opens save dialog |
-| Style selector | ComboBox | 14 compression styles |
-| Oversample selector | ComboBox | 1x/2x/4x/8x/16x/32x |
-| Analyzer toggle | TextButton | Show/hide spectrum |
-| Output gain knob | Rotary slider | Output level control |
+| Element | Function |
+|---------|----------|
+| Undo, redo | one step per edit |
+| A, A>B | switch between two settings; copy what you hear to the other slot |
+| Prev, name, next | step through presets, open the browser |
+| Save | save a preset, copy or paste settings, choose the start settings of new instances |
+| Bypass | latency-compensated bypass, also the host's switch |
+| Delta | hear what the compression removes or adds |
+| MIDI | MIDI learn list |
+| Mini | hide the display, keep controls and slim meters |
 
 Implements `PresetManager::Listener` for preset change notifications.
 
@@ -70,7 +68,7 @@ Draws the compressor's transfer characteristic curve (input dB vs output dB):
 - Threshold vertical marker
 - Knee region shading
 - Transfer curve computed via `CompressorMath::computeGainReduction()`
-- Animated operating point dot showing current input level
+- Animated operating point dot showing the level that triggers the compression
 
 #### LevelMeterComponent
 
@@ -80,7 +78,7 @@ Vertical stereo level meters with:
 
 - Green-yellow-red gradient bars
 - Peak hold indicators with configurable decay
-- Range: -60 to +6 dBFS
+- Range: Meter Scale (9 to 90 dB) up to +6 dBFS
 
 Used for both input and output metering.
 
@@ -88,7 +86,14 @@ Used for both input and output metering.
 
 **Source**: `ui/components/GainReductionDisplay.h/cpp`
 
-Shows gain reduction as a top-down red bar with dB text readout. Range: 0 to -40 dB.
+Shows gain reduction as a top-down red bar with dB text readout. Range: Meter Scale, at most 40 dB.
+
+#### GRHistoryGraph
+
+**Source**: `ui/components/GRHistoryGraph.h/cpp`
+
+The last seconds of gain reduction (red) in front of the input and output level. Right-click
+for the time span (3 to 30 s).
 
 #### SpectrumAnalyzer
 
@@ -98,46 +103,38 @@ FFT-based spectrum visualization displayed as a backdrop behind the other compon
 
 ### BottomControlStrip
 
-Bottom panel with all compressor parameter knobs.
+Bottom panel with three tabs and a utility strip (oversampling, maximum lookahead, Auto Thr,
+Hear GR, meter scale, analyzer Pre).
 
 **Source**: `ui/components/BottomControlStrip.h/cpp`
 
-| Knob | Parameter |
-|------|-----------|
-| Threshold | Threshold (-60 to 0 dB) |
-| Ratio | Ratio (1:1 to 100:1) |
-| Knee | Knee width (0-72 dB) |
-| Range | Range limit (0-60 dB) |
-| Attack | Attack time (0.005-250 ms) |
-| Release | Release time (5-2500 ms) |
-| Hold | Hold time (0-500 ms) |
-| Mix | Dry/wet mix (0-200%) |
-| Wet Gain | Wet signal gain (-30 to 30 dB) |
-| Stereo Link | Link amount (0-100%) |
-| Stereo Mode | Normal/Mid/Side/M>S/S>M (combo) |
-
-Includes a `SidechainMeterRing` overlaid on the Threshold knob and an embedded `SidechainPanel`.
+- **Basic**: Threshold, Ratio, Style, Analyzer, Auto Gain, Auto Release, Attack, Release, Mix, Output
+- **Advanced**: Knee, Range, Hold, Lookahead; Wet, Wet Pan, Dry, Link or M/S Amount, stereo mode;
+  Input, pans, Drive, character mode and route
+- **Sidechain**: see below. The panel grows for its graph.
 
 #### SidechainPanel
 
-**Source**: `ui/components/SidechainPanel.h/cpp`
+**Source**: `ui/components/SidechainPanel.h/cpp`, `SidechainEQDisplay.h/cpp`
 
-Panel with 6-band sidechain EQ controls:
+Left: the trigger (Internal, External, MIDI, Host Sync), its level, Listen, and the settings
+of the pulses. Right: the EQ graph with the spectrum of the trigger signal, and the settings
+of the selected band.
 
-- Low Cut: frequency knob, on/off toggle, slope selector (6-96 dB/oct)
-- Low Shelf: frequency knob, gain knob, on/off toggle
-- Band 1: frequency knob, gain knob, Q knob
-- Band 2: frequency knob, gain knob, Q knob
-- High Shelf: frequency knob, gain knob, on/off toggle
-- High Cut: frequency knob, on/off toggle, slope selector (6-96 dB/oct)
-
-All attached to APVTS parameters.
+| In the graph | Effect |
+|--------------|--------|
+| Drag a dot | frequency and gain; Shift for fine steps |
+| Double-click | adds a band; near an edge a cut |
+| Wheel | Q, or the slope of a cut |
+| Alt-click, Delete | switches a band off |
+| Right-click | shape, slope, channel, reset |
 
 #### SidechainMeterRing
 
 **Source**: `ui/components/SidechainMeterRing.h/cpp`
 
-Circular arc meter drawn around the threshold knob showing current gain reduction amount. Drawn backward from the arc end in red (green-yellow-red gradient).
+Ring around the threshold knob with the trigger level on the same scale: what lights up past
+the knob's dot is compressed.
 
 ## Look & Feel
 

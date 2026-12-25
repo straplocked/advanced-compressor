@@ -6,36 +6,33 @@
 Input Buffer (mono or stereo; blocks longer than the prepared size are split)
   │
   ├── Input Gain + Input Pan (balance law, unity at centre; both smoothed 20 ms)
-  │
   ├── Measure input levels → LevelMeterData
-  ├── Dry copy → DelayLine (delayed by the full plugin latency)
-  │
-  ├── M/S Encode (if a Mid/Side mode is active)
+  ├── Dry copy → DelayLine (full plugin latency; with TTM also the phase of its crossovers)
+  ├── Trigger gain per sample: Sidechain Level x Auto Threshold
   ├── Upsample main (and external sidechain) by the oversampling factor
+  ├── Character saturation, if its route is Pre
   │
   │   For each oversampled sample:
-  │   ├── Select sidechain source (internal / external / MIDI trigger / host sync)
-  │   ├── SidechainEQ (LC + LS + 2 bells + HS + HC)
-  │   ├── CompressorCore L/R: detect → compute GR → envelope
-  │   ├── Stereo Link (skipped in Mid-only / Side-only)
-  │   ├── M/S routing of the gain change
-  │   ├── Lookahead delay (if enabled)
-  │   └── Apply gain change
+  │   ├── Trigger: internal / external x trigger gain → SidechainEQ,
+  │   │            or MIDI notes / host sync pulses (no EQ)
+  │   ├── M/S encode trigger and audio (if a Mid/Side mode is active)
+  │   ├── Delay the audio by the lookahead
+  │   ├── CompressorCore L/R (with TTM: one pair for each of three bands)
+  │   ├── Route: stereo link, or M/S mode and M/S Amount
+  │   └── Apply gain change, sum the bands, M/S decode
   │
-  ├── M/S Decode
-  ├── Character saturation (still oversampled)
+  ├── Character saturation, if its route is Post
   ├── Downsample
-  │
-  ├── Push block-peak GR to meter data
-  ├── Wet Gain × static Auto Gain, Dry/Wet Mix (0-200%) — smoothed
-  ├── Delta (latency-aligned dry − wet), SC Audition
+  ├── Wet Gain x static Auto Gain, Wet Pan, Dry/Wet Mix (0-200%), Dry Gain — smoothed
+  ├── Delta (latency-aligned dry − wet)
+  ├── Listen (trigger signal) or Hear GR (dry x applied gain change), both latency-aligned
   ├── Output Gain + Output Pan (smoothed)
   ├── Measure output levels → LevelMeterData
   │
   └── Output Buffer
 ```
 
-Host bypass (`processBlockBypassed`) outputs the input delayed by the reported latency.
+Bypass (the `bypass` parameter, which hosts use for their own switch, or `processBlockBypassed`) outputs the input delayed by the reported latency.
 
 ## CompressorCore
 
@@ -122,18 +119,51 @@ Each style is defined by a `StyleBehavior` struct in `CompressorStyle.h`:
 | Upward | No | Yes | No | 1.0x | 1.2x | +4 dB | 1.0x | Upward compression |
 | TTM | No | Yes | No | 1.0x | 1.0x | +4 dB | 1.0x | Down + upward combined |
 
-## Sidechain EQ
+## Sidechain
 
-Six SVF filters in series on the sidechain signal:
+### Sidechain EQ
 
-1. **Low Cut** (High-Pass): 20 Hz - 20 kHz, toggleable, variable slope (6/12/24/48/96 dB/oct)
-2. **Low Shelf**: 20 Hz - 20 kHz, gain -15 to +15 dB, toggleable
-3. **Band 1** (Bell): 20 Hz - 20 kHz, gain -15 to +15 dB, Q 0.1-10
-4. **Band 2** (Bell): 20 Hz - 20 kHz, gain -15 to +15 dB, Q 0.1-10
-5. **High Shelf**: 20 Hz - 20 kHz, gain -15 to +15 dB, toggleable
-6. **High Cut** (Low-Pass): 20 Hz - 20 kHz, toggleable, variable slope (6/12/24/48/96 dB/oct)
+Six bands in series in front of the detector (`SidechainEQ.h`). Every band has an on
+switch, frequency (20 Hz - 20 kHz), gain (-15 to +15 dB), Q (0.1 - 10), slope, shape and
+channel:
 
-Uses the Cytomic TPT SVF filter implementation copied from Advanced EQ, which is unconditionally stable and zipper-free under modulation.
+- **Shapes**: Bell, Low Shelf, High Shelf, Low Cut, High Cut, Notch, Band Pass, Tilt Shelf,
+  All Pass, Brickwall Low Cut, Brickwall High Cut
+- **Slopes** of the cuts: 6, 12, 24, 48, 96 dB/oct
+- **Channels**: Stereo, Left, Right, Mid, Side
+
+The defaults of the six bands are the fixed shapes of older versions (low cut, low shelf,
+two bells, high shelf, high cut), so old sessions sound the same. Uses the TPT SVF filter of
+pfs-core, stable under modulation. The graph in the Sidechain tab draws its curves with the
+same class.
+
+![Sidechain tab](images/sidechain-tab.png)
+
+### Triggers
+
+| Trigger | What it does |
+|---------|--------------|
+| Internal | the track itself |
+| External | the sidechain input |
+| MIDI | full level while any note is held, scaled by velocity |
+| Host Sync | pulses computed from the host's song position at every sample: division, shape, speed (50-200%) and length (1-100%) |
+
+MIDI and Host Sync are levels, not sounds: they skip the EQ and Auto Threshold.
+**Sidechain Level** (-36 to +36 dB) scales any trigger.
+
+### Auto Threshold
+
+`AutoThreshold.h` follows the long-term level of the trigger (3 s, settling at once on the
+first notes, hardly counting pauses) and scales the trigger to -20 dB, by at most 40 dB.
+That is the same as moving the threshold along with the music. It runs per sample, so it
+does not depend on the buffer size.
+
+### TTM: three bands
+
+The TTM style splits audio and trigger at 90 Hz and 2.5 kHz (Linkwitz-Riley 4th order,
+`ThreeBandSplitter.h`) and compresses each band down and up on its own. The bands sum flat;
+the dry signal passes the same all-pass, so mixing does not comb. The upward gain is capped
+at 30 dB and fades out between -60 and -80 dB, so noise and silence are not pulled up.
 
 ## Stereo Processing
 
@@ -150,10 +180,15 @@ grR = grR + link * (linkedGR - grR)
 ### Mid/Side Modes
 
 - **Normal**: Standard stereo processing
-- **Mid**: M/S encode -> compress mid channel only (grR = 0) -> M/S decode
-- **Side**: M/S encode -> compress side channel only (grL = 0) -> M/S decode
-- **M>S**: Mid channel sidechain drives side channel compression
-- **S>M**: Side channel sidechain drives mid channel compression
+- **Mid**: mid triggers, mid is compressed
+- **Side**: side triggers, side is compressed
+- **M>S**: mid triggers, side is compressed
+- **S>M**: side triggers, mid is compressed
+
+**M/S Amount** says how much of the gain change stays away from the other channel: at 100%
+only the target is compressed, at 0% mid and side alike. Older versions always compressed
+both in M>S and S>M; `StateMigration.h` sets such sessions to 0%. Stereo Link only applies to
+left and right.
 
 M/S encoding: `Mid = (L+R)/2`, `Side = (L-R)/2`
 M/S decoding: `L = Mid + Side`, `R = Mid - Side`
@@ -161,6 +196,12 @@ M/S decoding: `L = Mid + Side`, `R = Mid - Side`
 ## Lookahead
 
 Circular delay line up to 20 ms, running at the oversampled rate. The sidechain detector sees the signal before the delay, allowing gain reduction to be applied before transients arrive. Reported as plugin latency for DAW compensation (also from `prepareToPlay`), and the dry/delta/bypass paths are delayed by the same amount.
+
+### Fixed maximum lookahead
+
+**Max LA** (`lookahead_max`) on Auto reports the lookahead in use. A fixed value (1 to 20 ms)
+always delays the audio by that maximum and delays the trigger by the difference, so the
+Lookahead knob can move or be automated without a latency change.
 
 ### Changing lookahead or oversampling while playing
 
@@ -205,6 +246,9 @@ Standard mix formula with 0-200% range for parallel compression effects:
 ```
 output = dry + mixAmount * (wet - dry)
 ```
+
+**Dry Gain** adds the untouched signal on top (off by default). **Wet Pan** moves only the
+compressed signal between mid and side or left and right.
 
 At 100% = fully wet (standard). At 50% = NY-style parallel compression. At 200% = over-compressed effect.
 

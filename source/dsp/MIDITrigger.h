@@ -12,6 +12,7 @@
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <array>
 #include <cmath>
 #include <algorithm>
 
@@ -36,6 +37,7 @@ public:
     {
         envelopeLevel = 0.0f;
         noteOnVelocity = 0.0f;
+        held.fill (0.0f);
     }
 
     // Process a block of MIDI messages and generate trigger envelope samples.
@@ -68,11 +70,18 @@ public:
 
             if (msg.isNoteOn())
             {
+                held[(size_t) msg.getNoteNumber()] = msg.getFloatVelocity();
                 noteOnVelocity = msg.getFloatVelocity();
-                // Retrigger: immediately jump toward target
             }
             else if (msg.isNoteOff())
             {
+                // Releases only when the last held note ends
+                held[(size_t) msg.getNoteNumber()] = 0.0f;
+                noteOnVelocity = *std::max_element (held.begin(), held.end());
+            }
+            else if (msg.isAllNotesOff() || msg.isAllSoundOff())
+            {
+                held.fill (0.0f);
                 noteOnVelocity = 0.0f;
             }
         }
@@ -107,5 +116,6 @@ private:
     float attackCoeffCached = 0.0f;
     float releaseCoeffCached = 0.0f;
     float envelopeLevel = 0.0f;
-    float noteOnVelocity = 0.0f;
+    float noteOnVelocity = 0.0f;            // velocity the envelope heads for
+    std::array<float, 128> held {};         // velocity per held note
 };

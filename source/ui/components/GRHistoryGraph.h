@@ -24,7 +24,8 @@ public:
     void paint (juce::Graphics& g) override;
     void resized() override;
 
-    void pushGainReduction (float grDB);
+    void push (float grDB, float inputDB, float outputDB);
+    void setScale (float rangeDB);
     void setWindowSeconds (float seconds);
     void setTimerHz (int hz);
 
@@ -34,7 +35,9 @@ private:
     float grToY (float grDB, float height) const;
     void rebuildCapacity();
 
-    GRHistoryBuffer historyL;
+    void drawLevel (juce::Graphics& g, const GRHistoryBuffer& levels, juce::Rectangle<float> bounds, juce::Colour colour) const;
+
+    GRHistoryBuffer historyL, inputLevels, outputLevels;
     float windowSeconds = 5.0f;
     int timerHz = Constants::kUITimerHz;
     float grRangeDB = 40.0f;

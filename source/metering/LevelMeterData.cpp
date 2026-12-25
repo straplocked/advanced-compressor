@@ -79,7 +79,7 @@ float LevelMeterData::computePeakDB (const float* data, int numSamples) const
         peak = std::max (peak, std::abs (data[i]));
 
     if (peak < 1e-10f)
-        return Constants::kMeterMinDB;
+        return Constants::kMeterSilenceDB;
 
     return 20.0f * std::log10 (peak);
 }

@@ -22,10 +22,9 @@ public:
 
     void paint (juce::Graphics& g) override;
     void setGainReduction (float grDB);
-    void setLevels (float inputDB, float outputDB);
+    void setScale (float rangeDB) { scaleDB = rangeDB; }
 
 private:
     float gainReduction = 0.0f;
-    float inputLevel = Constants::kMeterMinDB;
-    float outputLevel = Constants::kMeterMinDB;
+    float scaleDB = 40.0f;
 };

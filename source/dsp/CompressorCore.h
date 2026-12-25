@@ -47,6 +47,9 @@ public:
     // Get current gain reduction for metering
     float getCurrentGR() const { return currentGR; }
 
+    // Power of the signal at the detector (RMS styles only)
+    float getMeanSquare() const { return detector.getMeanSquare(); }
+
 private:
     LevelDetector detector;
     GainComputer gainComputer;
