@@ -146,12 +146,12 @@ void SidechainPanel::paint (juce::Graphics& g)
     }
 
     // Band title labels
-    g.setFont (Fonts::getBold (10.0f));
-    g.setColour (ColourPalette::axisText());
+    g.setFont (Fonts::getBold (11.0f));
+    g.setColour (ColourPalette::textDim());
     const char* titles[] = { "LC", "LS", "BELL 1", "BELL 2", "HS", "HC" };
     for (int i = 0; i < numBands; ++i)
     {
-        auto labelBounds = juce::Rectangle<float> (bandW * (float) i, 2.0f, bandW, 12.0f);
+        auto labelBounds = juce::Rectangle<float> (bandW * (float) i, 1.0f, bandW, 15.0f);
         g.drawText (titles[i], labelBounds, juce::Justification::centred);
     }
 }

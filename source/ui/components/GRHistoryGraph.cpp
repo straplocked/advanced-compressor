@@ -114,12 +114,13 @@ void GRHistoryGraph::paint (juce::Graphics& g)
 
     // Labels
     g.setColour (ColourPalette::axisText());
+    // Scale labels sit at the right edge: the transfer curve starts at the
+    // bottom-left corner and used to run straight through the "-40".
     g.setFont (Fonts::getBody (9.0f));
-    g.drawText ("0", bounds.withHeight (10.0f), juce::Justification::topLeft);
-
-    auto labelBounds = bounds;
+    auto labelBounds = bounds.reduced (4.0f, 2.0f);
+    g.drawText ("0", labelBounds.withHeight (14.0f), juce::Justification::topRight);
     g.drawText (juce::String (-(int) grRangeDB),
-                labelBounds.removeFromBottom (10.0f), juce::Justification::bottomLeft);
+                labelBounds.removeFromBottom (14.0f), juce::Justification::bottomRight);
 
     // Border
     g.setColour (ColourPalette::gridLine());

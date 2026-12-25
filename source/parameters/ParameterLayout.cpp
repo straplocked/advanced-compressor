@@ -13,6 +13,42 @@
 #include "ParameterIDs.h"
 #include "../utils/Constants.h"
 
+
+namespace
+{
+    /** Compact sidechain-EQ frequency text ("80", "999", "1.2k", "12k") so the
+        values fit the small knob text boxes (they used to print 999.9999390). */
+    juce::AudioParameterFloatAttributes scFreqAttributes()
+    {
+        return juce::AudioParameterFloatAttributes()
+            .withLabel ("Hz")
+            .withStringFromValueFunction ([] (float hz, int)
+            {
+                if (hz >= 9950.0f) return juce::String (juce::roundToInt (hz / 1000.0f)) + "k";
+                if (hz >= 999.5f)  return juce::String (hz / 1000.0f, 1) + "k";
+                return juce::String (juce::roundToInt (hz));
+            })
+            .withValueFromStringFunction ([] (const juce::String& text)
+            {
+                auto t = text.trim().toLowerCase();
+                const bool kilo = t.containsChar ('k');
+                return t.retainCharacters ("0123456789.").getFloatValue() * (kilo ? 1000.0f : 1.0f);
+            });
+    }
+
+    /** One-decimal dB text without "-0.0". */
+    juce::AudioParameterFloatAttributes scGainAttributes()
+    {
+        return juce::AudioParameterFloatAttributes()
+            .withLabel ("dB")
+            .withStringFromValueFunction ([] (float db, int)
+            {
+                auto t = juce::String (db, 1);
+                return t.startsWithChar ('-') && ! t.containsAnyOf ("123456789") ? t.substring (1) : t;
+            });
+    }
+}
+
 namespace ParameterLayout
 {
 
@@ -164,7 +200,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         juce::ParameterID { ParamIDs::kSCLCFreq, 1 },
         "SC Low Cut",
         juce::NormalisableRange<float> (Constants::kMinSCFreq, Constants::kMaxSCFreq, 0.0f, 0.25f),
-        20.0f));
+        20.0f, scFreqAttributes()));
 
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { ParamIDs::kSCLCOn, 1 },
@@ -182,13 +218,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         juce::ParameterID { ParamIDs::kSCLSFreq, 1 },
         "SC Low Shelf Freq",
         juce::NormalisableRange<float> (Constants::kMinSCFreq, Constants::kMaxSCFreq, 0.0f, 0.25f),
-        200.0f));
+        200.0f, scFreqAttributes()));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::kSCLSGain, 1 },
         "SC Low Shelf Gain",
         juce::NormalisableRange<float> (-15.0f, 15.0f, 0.1f),
-        0.0f));
+        0.0f, scGainAttributes()));
 
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { ParamIDs::kSCLSOn, 1 },
@@ -200,13 +236,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         juce::ParameterID { ParamIDs::kSCBandFreq, 1 },
         "SC Band Freq",
         juce::NormalisableRange<float> (Constants::kMinSCFreq, Constants::kMaxSCFreq, 0.0f, 0.25f),
-        1000.0f));
+        1000.0f, scFreqAttributes()));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::kSCBandGain, 1 },
         "SC Band Gain",
         juce::NormalisableRange<float> (-15.0f, 15.0f, 0.1f),
-        0.0f));
+        0.0f, scGainAttributes()));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::kSCBandQ, 1 },
@@ -219,13 +255,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         juce::ParameterID { ParamIDs::kSCBand2Freq, 1 },
         "SC Band 2 Freq",
         juce::NormalisableRange<float> (Constants::kMinSCFreq, Constants::kMaxSCFreq, 0.0f, 0.25f),
-        3000.0f));
+        3000.0f, scFreqAttributes()));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::kSCBand2Gain, 1 },
         "SC Band 2 Gain",
         juce::NormalisableRange<float> (-15.0f, 15.0f, 0.1f),
-        0.0f));
+        0.0f, scGainAttributes()));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::kSCBand2Q, 1 },
@@ -238,13 +274,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         juce::ParameterID { ParamIDs::kSCHSFreq, 1 },
         "SC High Shelf Freq",
         juce::NormalisableRange<float> (Constants::kMinSCFreq, Constants::kMaxSCFreq, 0.0f, 0.25f),
-        8000.0f));
+        8000.0f, scFreqAttributes()));
 
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { ParamIDs::kSCHSGain, 1 },
         "SC High Shelf Gain",
         juce::NormalisableRange<float> (-15.0f, 15.0f, 0.1f),
-        0.0f));
+        0.0f, scGainAttributes()));
 
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { ParamIDs::kSCHSOn, 1 },
@@ -256,7 +292,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         juce::ParameterID { ParamIDs::kSCHCFreq, 1 },
         "SC High Cut",
         juce::NormalisableRange<float> (Constants::kMinSCFreq, Constants::kMaxSCFreq, 0.0f, 0.25f),
-        20000.0f));
+        20000.0f, scFreqAttributes()));
 
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { ParamIDs::kSCHCOn, 1 },
