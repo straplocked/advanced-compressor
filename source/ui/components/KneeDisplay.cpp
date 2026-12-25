@@ -100,8 +100,14 @@ void KneeDisplay::paint (juce::Graphics& g)
         g.fillRect (kneeStartX, bounds.getY(), kneeEndX - kneeStartX, h);
     }
 
-    // Transfer curve
-    juce::Path curvePath;
+    // Transfer curve: rebuilt only when a setting or the size changes
+    // (this repaints every UI tick because the operating point moves).
+    const CurveKey key { threshold, ratio, knee, range, currentStyle, bounds };
+    if (! (key == cachedCurveKey) || cachedCurve.isEmpty())
+    {
+    cachedCurveKey = key;
+    cachedCurve.clear();
+    auto& curvePath = cachedCurve;
     bool started = false;
     for (float inputDB = displayMinDB; inputDB <= displayMaxDB; inputDB += 0.5f)
     {
@@ -116,9 +122,12 @@ void KneeDisplay::paint (juce::Graphics& g)
         if (!started) { curvePath.startNewSubPath (x, y); started = true; }
         else curvePath.lineTo (x, y);
     }
+    cachedStroke.clear();
+    juce::PathStrokeType (2.0f).createStrokedPath (cachedStroke, cachedCurve);
+    }
 
     g.setColour (ColourPalette::transferCurve());
-    g.strokePath (curvePath, juce::PathStrokeType (2.0f));
+    g.fillPath (cachedStroke);
 
     // Animated trail of recent operating points
     for (const auto& pt : trail)
