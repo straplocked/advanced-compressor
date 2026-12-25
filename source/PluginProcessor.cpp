@@ -23,6 +23,7 @@ AdvancedCompressorProcessor::AdvancedCompressorProcessor()
       presetManager (apvts),
       midiLearnManager (apvts)
 {
+    trackLink.setChangeHandler ([this] { updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); });
     paramAttachment.init (apvts);
     parameterUndo = std::make_unique<ParameterUndo> (*this, undoManager);
     presetManager.setUndoableChangeHandler ([this] (const std::function<void()>& change)
@@ -48,6 +49,7 @@ void AdvancedCompressorProcessor::prepareToPlay (double sampleRate, int samplesP
 
     compressorEngine.updateParameters (paramAttachment.getCurrentParameters());
     compressorEngine.prepare (sampleRate, samplesPerBlock, numChannels);
+    trackLink.prepare (sampleRate);
 
     hostBypass.prepare (sampleRate, samplesPerBlock, numChannels, compressorEngine.getMaxLatencySamples());
 
@@ -110,6 +112,9 @@ void AdvancedCompressorProcessor::process (juce::AudioBuffer<float>& buffer,
     auto mainBuffer = getBusBuffer (buffer, true, 0);
     hostBypass.process (mainBuffer, getLatencySamples(), bypassed,
                         [&] (juce::AudioBuffer<float>&) { render (buffer, midiMessages); });
+
+    // After the bypass: other tracks see what actually leaves this one
+    trackLink.pushOutput (mainBuffer);
 }
 
 void AdvancedCompressorProcessor::render (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
@@ -197,6 +202,7 @@ void AdvancedCompressorProcessor::getStateInformation (juce::MemoryBlock& destDa
             state.addChild (ab, -1, nullptr);
         }
     }
+    state.appendChild (trackLink.toValueTree(), nullptr);
 
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
     copyXmlToBinary (*xml, destData);
@@ -209,6 +215,13 @@ void AdvancedCompressorProcessor::setStateInformation (const void* data, int siz
     {
         auto state = juce::ValueTree::fromXml (*xml);
         midiLearnManager.loadFromState (state);
+
+        // Name and priority on the track link (absent in older sessions)
+        auto linkTree = state.getChildWithName (pfs::TrackLink::stateType);
+        trackLink.fromValueTree (linkTree);
+        if (linkTree.isValid())
+            state.removeChild (linkTree, nullptr);
+
 
         {
             const juce::ScopedLock sl (abLock);

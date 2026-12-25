@@ -55,6 +55,9 @@ public:
 
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
+    void updateTrackProperties (const TrackProperties& properties) override { trackLink.setTrackProperties (properties); }
+
+    pfs::TrackLink& getTrackLink() { return trackLink; }
 
     juce::AudioProcessorValueTreeState& getAPVTS() { return apvts; }
     CompressorEngine& getCompressorEngine() { return compressorEngine; }
@@ -108,6 +111,10 @@ private:
     bool currentIsA = true;
     juce::ValueTree stateA;
     juce::ValueTree stateB;
+
+    // Shares this track's spectrum, so that the EQ and the multiband can show
+    // where it clashes with others. Never touches the audio.
+    pfs::TrackLink trackLink { pfs::link::PluginKind::compressor };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AdvancedCompressorProcessor)
 };
