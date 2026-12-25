@@ -164,7 +164,9 @@ void CompressorDisplay::timerCallback()
         loudnessLabel.setText (loudText, juce::dontSendNotification);
     }
 
-    repaint();
+    // Only the spectrum/knee area: the meter cluster on the right repaints
+    // itself when its values change.
+    repaint (getSpectrumArea());
 }
 
 juce::Rectangle<int> CompressorDisplay::getSpectrumArea() const

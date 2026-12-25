@@ -14,8 +14,23 @@
 
 GainReductionDisplay::GainReductionDisplay() = default;
 
-void GainReductionDisplay::setGainReduction (float gr) { gainReduction = gr; repaint(); }
-void GainReductionDisplay::setLevels (float inp, float out) { inputLevel = inp; outputLevel = out; repaint(); }
+// Repaint only when a value moves enough to show (silence or steady signal).
+void GainReductionDisplay::setGainReduction (float gr)
+{
+    if (std::abs (gr - gainReduction) < 0.05f)
+        return;
+    gainReduction = gr;
+    repaint();
+}
+
+void GainReductionDisplay::setLevels (float inp, float out)
+{
+    if (std::abs (inp - inputLevel) < 0.05f && std::abs (out - outputLevel) < 0.05f)
+        return;
+    inputLevel = inp;
+    outputLevel = out;
+    repaint();
+}
 
 void GainReductionDisplay::paint (juce::Graphics& g)
 {

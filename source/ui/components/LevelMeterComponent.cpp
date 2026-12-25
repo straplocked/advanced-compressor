@@ -16,6 +16,9 @@ LevelMeterComponent::LevelMeterComponent() = default;
 
 void LevelMeterComponent::setLevels (float l, float r)
 {
+    // Skip the repaint when the bars wouldn't visibly move (silence, steady tones).
+    if (std::abs (l - leftLevel) < 0.05f && std::abs (r - rightLevel) < 0.05f)
+        return;
     leftLevel = l;
     rightLevel = r;
     repaint();
