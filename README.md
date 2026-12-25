@@ -22,6 +22,7 @@ A professional dynamics compressor audio plugin built with [JUCE 8](https://juce
 - **Auto Gain** makeup compensation
 - **Dry/Wet Mix** -- 0-200% range for parallel compression
 - **Undo/Redo** with full parameter history
+- **Track Link** -- shares this track's spectrum, so the Clashes panel of Advanced EQ and Advanced MB can show where tracks mask each other. Display only
 - **A/B Comparison** -- instantly switch between two parameter snapshots
 - **Delta Listen** mode -- monitor only the difference between wet and dry
 - **MIDI Trigger** -- external MIDI-driven compression triggering
