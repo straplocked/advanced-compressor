@@ -18,7 +18,7 @@
 #include "GRHistoryGraph.h"
 #include "../../analyzer/SpectrumAnalyzer.h"
 #include "../../analyzer/FFTProcessor.h"
-#include "../../analyzer/PfsSpectrumVisualiser.h"
+#include <pfs_core/pfs_core.h>
 #include "../../metering/LevelMeterData.h"
 #include "../../metering/PeakHoldCalculator.h"
 #include "../LookAndFeel/ColourPalette.h"

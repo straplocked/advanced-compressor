@@ -13,12 +13,11 @@
 #include "BottomControlStrip.h"
 #include "../../PluginProcessor.h"
 #include "../LookAndFeel/ColourPalette.h"
-#include "../LookAndFeel/Fonts.h"
-#include "ui/LookAndFeel/ValueText.h"
+#include <pfs_core/pfs_core.h>
 
 namespace
 {
-    juce::String formatOneDecimal (double v) { return ValueText::fixed (v, 1); }
+    juce::String formatOneDecimal (double v) { return pfs::ValueText::fixed (v, 1); }
 }
 
 
@@ -59,12 +58,12 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
 
         title.setText (text, juce::dontSendNotification);
         title.setJustificationType (juce::Justification::centred);
-        title.setFont (Fonts::getBody (10.0f));
+        title.setFont (pfs::Fonts::getBody (10.0f));
         title.setColour (juce::Label::textColourId, ColourPalette::textDim());
         parent.addAndMakeVisible (title);
 
         value.setJustificationType (juce::Justification::centred);
-        value.setFont (Fonts::getMono (11.0f));
+        value.setFont (pfs::Fonts::getMono (11.0f));
         value.setColour (juce::Label::textColourId, ColourPalette::axisText());
         parent.addAndMakeVisible (value);
     };
@@ -99,7 +98,7 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
     basicPanel.addAndMakeVisible (styleSelector);
     styleLabel.setText ("Style", juce::dontSendNotification);
     styleLabel.setJustificationType (juce::Justification::centred);
-    styleLabel.setFont (Fonts::getBody (10.0f));
+    styleLabel.setFont (pfs::Fonts::getBody (10.0f));
     styleLabel.setColour (juce::Label::textColourId, ColourPalette::textDim());
     basicPanel.addAndMakeVisible (styleLabel);
 
@@ -142,12 +141,12 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
 
         title.setText (text, juce::dontSendNotification);
         title.setJustificationType (juce::Justification::centred);
-        title.setFont (Fonts::getBody (10.0f));
+        title.setFont (pfs::Fonts::getBody (10.0f));
         title.setColour (juce::Label::textColourId, ColourPalette::textDim());
         parent.addAndMakeVisible (title);
 
         value.setJustificationType (juce::Justification::centred);
-        value.setFont (Fonts::getMono (11.0f));
+        value.setFont (pfs::Fonts::getMono (11.0f));
         value.setColour (juce::Label::textColourId, ColourPalette::axisText());
         parent.addAndMakeVisible (value);
     };
@@ -183,7 +182,7 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
     stereoModeSelector.setComponentID ("bottom.stereoMode");
     stereoModeLabel.setText ("Mode", juce::dontSendNotification);
     stereoModeLabel.setJustificationType (juce::Justification::centred);
-    stereoModeLabel.setFont (Fonts::getBody (10.0f));
+    stereoModeLabel.setFont (pfs::Fonts::getBody (10.0f));
     stereoModeLabel.setColour (juce::Label::textColourId, ColourPalette::textDim());
     advancedPanel.addAndMakeVisible (stereoModeSelector);
     advancedPanel.addAndMakeVisible (stereoModeLabel);
@@ -203,7 +202,7 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
     charModeSelector.setComponentID ("bottom.charMode");
     charModeLabel.setText ("Char", juce::dontSendNotification);
     charModeLabel.setJustificationType (juce::Justification::centredRight);
-    charModeLabel.setFont (Fonts::getBody (10.0f));
+    charModeLabel.setFont (pfs::Fonts::getBody (10.0f));
     charModeLabel.setColour (juce::Label::textColourId, ColourPalette::textDim());
     advancedPanel.addAndMakeVisible (charModeSelector);
     advancedPanel.addAndMakeVisible (charModeLabel);
@@ -228,7 +227,7 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
         addAndMakeVisible (combo);
         label.setText (text, juce::dontSendNotification);
         label.setJustificationType (juce::Justification::centredRight);
-        label.setFont (Fonts::getBody (11.0f));
+        label.setFont (pfs::Fonts::getBody (11.0f));
         label.setColour (juce::Label::textColourId, ColourPalette::axisText());
         addAndMakeVisible (label);
     };

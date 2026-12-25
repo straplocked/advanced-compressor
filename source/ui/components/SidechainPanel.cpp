@@ -11,7 +11,7 @@
 
 #include "SidechainPanel.h"
 #include "../LookAndFeel/ColourPalette.h"
-#include "../LookAndFeel/Fonts.h"
+#include <pfs_core/pfs_core.h>
 
 SidechainPanel::SidechainPanel (juce::AudioProcessorValueTreeState& apvts)
     : eqDisplay (apvts)
@@ -24,7 +24,7 @@ SidechainPanel::SidechainPanel (juce::AudioProcessorValueTreeState& apvts)
         addAndMakeVisible (slider);
         label.setText (text, juce::dontSendNotification);
         label.setJustificationType (juce::Justification::centred);
-        label.setFont (Fonts::getBody (10.0f));
+        label.setFont (pfs::Fonts::getBody (10.0f));
         label.setColour (juce::Label::textColourId, ColourPalette::axisText());
         addAndMakeVisible (label);
     };
@@ -146,7 +146,7 @@ void SidechainPanel::paint (juce::Graphics& g)
     }
 
     // Band title labels
-    g.setFont (Fonts::getBold (11.0f));
+    g.setFont (pfs::Fonts::getBold (11.0f));
     g.setColour (ColourPalette::textDim());
     const char* titles[] = { "LC", "LS", "BELL 1", "BELL 2", "HS", "HC" };
     for (int i = 0; i < numBands; ++i)
