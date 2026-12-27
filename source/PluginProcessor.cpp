@@ -184,6 +184,7 @@ void AdvancedCompressorProcessor::getStateInformation (juce::MemoryBlock& destDa
 {
     auto state = apvts.copyState();
     midiLearnManager.saveToState (state);
+    presetManager.writeSelection (state);
     state.setProperty ("editorWidth", editorWidth.load(), nullptr);
     state.setProperty ("editorHeight", editorHeight.load(), nullptr);
     state.setProperty ("lockAutoThreshold", presetManager.isAutoThresholdLocked(), nullptr);
@@ -265,6 +266,7 @@ void AdvancedCompressorProcessor::setStateInformation (const void* data, int siz
         }
 
         apvts.replaceState (state);
+        presetManager.readSelection (state);
     }
 }
 
