@@ -89,6 +89,22 @@ glide $((dot_x - 130)) $((dot_y - 60)) $((dot_x + 60)) $((dot_y + 40)) 30; sleep
 glide $((dot_x + 60)) $((dot_y + 40)) $dot_x $dot_y 20; xdotool mouseup 1; park
 endrec
 
+# The curve of the Bus style bends further with True Ratio
+tab 0 $SIDECHAIN_Y
+apply <<'S'
+comp_style=5
+ratio=10
+S
+sleep 2
+record true-ratio 6
+sleep 1.5; xdotool mousemove 394 562 click 1; park; sleep 2.5; xdotool mousemove 394 562 click 1; park
+endrec
+apply <<'S'
+comp_style=0
+ratio=4
+S
+tab 2 $BASIC_Y
+
 # Pulses in the tempo of the song
 apply <<'S'
 host_sync=1

@@ -88,7 +88,7 @@ The `StyleBehavior` struct scales the user's attack/release/hold values per styl
 
 ### Feedback Topology
 
-Classic and Bus styles use feedback topology: the previous sample's gain reduction modifies the detector input, creating the self-regulating character of vintage compressors.
+Classic, Bus and Vari-Mu use feedback topology: the previous sample's gain reduction modifies the detector input, creating the self-regulating character of vintage compressors.
 
 ```
 scInput = sample * dbToGain(feedbackGR)
@@ -97,6 +97,26 @@ gr = gainComputer.computeGainReduction(level)
 smoothedGR = envelope.processSample(gr)
 feedbackGR = smoothedGR  // stored for next sample
 ```
+
+A detector that hears the already compressed signal asks for less compression, so these
+styles never get past 2:1. **True Ratio** (`true_ratio`, off by default so saved sessions
+sound the same) makes Classic, Bus and Vari-Mu listen to the input instead. They keep their
+RMS detector, knee and timing. Measured with a steady 1 kHz
+tone, 20 to 40 dB above the threshold:
+
+| Ratio knob | Classic, Bus: off | Classic, Bus: on |
+|------------|-------------------|------------------|
+| 2:1 | 1.5:1 | 2:1 |
+| 4:1 | 1.75:1 | 4:1 |
+| 10:1 | 1.9:1 | 10:1 |
+| 100:1 | 1.99:1 | 98:1 |
+
+Vari-Mu starts at 1.5:1 and gets to the dialled ratio 20 dB above the threshold. The
+compression is deeper with True Ratio on, so raise the threshold when you switch it on for
+an existing setting. The curve in the display shows which one is active; the other styles
+always reach their ratio and the button is dimmed there.
+
+![True Ratio on the Bus style](images/true-ratio.gif)
 
 ## Compression Styles
 
@@ -225,9 +245,8 @@ steady state of `out = in + g(out)`; unit tests check that the steady-state gain
 style matches it within 0.05 dB.
 
 Note: with the detector on the output, the effective ratio of a feedback style is
-`1 / (2 - 1/R)` in slope terms, i.e. at most 2:1 even at Ratio = 100:1. This is classic
-feedback behaviour, but it differs from Pro-C, whose feedback-flavoured styles still reach
-the dialled ratio. See the overnight report for the decision this needs.
+`1 / (2 - 1/R)` in slope terms, i.e. at most 2:1 even at Ratio = 100:1. True Ratio (above)
+lifts that limit.
 
 ## Auto Gain
 

@@ -26,6 +26,7 @@ namespace ParamIDs
     constexpr const char* kLookahead  = "lookahead";
     constexpr const char* kLookaheadMax = "lookahead_max";
     constexpr const char* kAutoRelease = "auto_release";
+    constexpr const char* kTrueRatio  = "true_ratio";
 
     // Style
     constexpr const char* kCompStyle  = "comp_style";

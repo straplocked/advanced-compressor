@@ -11,6 +11,7 @@
 
 #include "BottomControlStrip.h"
 #include "../../PluginProcessor.h"
+#include "../../dsp/CompressorStyle.h"
 #include "../LookAndFeel/ColourPalette.h"
 #include <pfs_core/pfs_core.h>
 
@@ -81,11 +82,13 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
     addKnob (basicPanel, outputGain, ParamIDs::kOutputGain, "bottom.outputGain");
     basicPanel.addAndMakeVisible (thresholdRing);
 
+    styleSelector.onChange = [this] { updateTrueRatioButton(); };
     addCombo (basicPanel, styleSelector, ParamIDs::getStyleNames(), ParamIDs::kCompStyle, "bottom.style");
     addLabel (basicPanel, styleLabel, "Style", 10.0f, juce::Justification::centred);
     addToggle (basicPanel, analyzerButton, ParamIDs::kAnalyzerOn, "bottom.analyzer", ColourPalette::spectrumPost());
     addToggle (basicPanel, autoGainButton, ParamIDs::kAutoGain, "bottom.autoGain", accent);
     addToggle (basicPanel, autoReleaseButton, ParamIDs::kAutoRelease, "bottom.autoRelease", accent);
+    addToggle (basicPanel, trueRatioButton, ParamIDs::kTrueRatio, "bottom.trueRatio", accent);
 
     // ---- Advanced ----
     addKnob (advancedPanel, knee, ParamIDs::kKnee, "bottom.knee");
@@ -128,6 +131,7 @@ BottomControlStrip::BottomControlStrip (AdvancedCompressorProcessor& p)
     autoThresholdButton.addMouseListener (&lockMenu, false);
 
     updateStereoKnob();
+    updateTrueRatioButton();
     updateLockText();
     setActiveTab (basic);
     startTimerHz (Constants::kUITimerHz);
@@ -196,6 +200,13 @@ void BottomControlStrip::updateStereoKnob()
     const bool midSide = stereoMode.getSelectedId() > 1;
     stereoLink.setVisible (! midSide);
     msAmount.setVisible (midSide);
+}
+
+void BottomControlStrip::updateTrueRatioButton()
+{
+    // The other styles always reach the dialled ratio
+    const int style = styleSelector.getSelectedId() - 1;
+    trueRatioButton.setEnabled (style >= 0 && getStyleBehavior (static_cast<CompressorStyle> (style)).feedback);
 }
 
 void BottomControlStrip::timerCallback()
@@ -268,7 +279,7 @@ void BottomControlStrip::resized()
         auto style = row.removeFromLeft (styleW);
         styleSelector.setBounds (style.removeFromTop (26).withHeight (22).reduced (5, 0));
         styleLabel.setBounds (style.removeFromTop (14));
-        for (auto* button : { &analyzerButton, &autoGainButton, &autoReleaseButton })
+        for (auto* button : { &analyzerButton, &autoGainButton, &autoReleaseButton, &trueRatioButton })
             button->setBounds (style.removeFromTop (20).reduced (4, 0));
 
         row.removeFromLeft (4);

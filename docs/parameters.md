@@ -1,6 +1,6 @@
 # Parameters
 
-Advanced Compressor has 87 automatable parameters organized into 9 groups. All parameters are managed via JUCE's `AudioProcessorValueTreeState` (APVTS).
+Advanced Compressor has 88 automatable parameters organized into 9 groups. All parameters are managed via JUCE's `AudioProcessorValueTreeState` (APVTS).
 
 ## Parameter Reference
 
@@ -17,6 +17,7 @@ Advanced Compressor has 87 automatable parameters organized into 9 groups. All p
 | `hold` | Hold | Float | 0 to 500 | 0.0 | 0.4 | ms |
 | `lookahead` | Lookahead | Float | 0 to 20 | 0.0 | 0.5 | ms |
 | `auto_release` | Auto Release | Bool | | false | | |
+| `true_ratio` | True Ratio | Bool | | false | | |
 | `lookahead_max` | Max Lookahead | Choice | Auto, Off, 1, 2, 5, 10, 20 ms | Auto | | |
 
 ### Style

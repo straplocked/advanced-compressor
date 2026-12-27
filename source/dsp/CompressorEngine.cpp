@@ -259,7 +259,7 @@ void CompressorEngine::applyCoreParameters()
 
     auto apply = [&] (CompressorCore& core)
     {
-        core.setStyle (style);
+        core.setStyle (style, params.trueRatio);
         core.setThreshold (params.threshold);
         core.setRatio (effectiveRatio);
         core.setKnee (effectiveKnee);

@@ -42,6 +42,7 @@ private:
 
     void timerCallback() override;
     void updateStereoKnob();
+    void updateTrueRatioButton();
     void addToggle (juce::Component& parent, juce::TextButton& button, const char* parameterID, const char* helpID,
                     juce::Colour onColour);
     void addCombo (juce::Component& parent, juce::ComboBox& box, const juce::StringArray& items, const char* parameterID,
@@ -64,6 +65,7 @@ private:
     juce::ComboBox styleSelector;
     juce::Label styleLabel;
     juce::TextButton analyzerButton { "Analyzer" }, autoGainButton { "Auto Gain" }, autoReleaseButton { "Auto Release" };
+    juce::TextButton trueRatioButton { "True Ratio" };
 
     // Advanced
     LabelledKnob knee, range, hold, lookahead;

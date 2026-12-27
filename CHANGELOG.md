@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Controls that were missing: external sidechain, sidechain listen, host sync, input and output pan
 - Input and output level behind the gain reduction history
 - Shares its track's spectrum with Advanced EQ and Advanced MB, so their Clashes panel can show where tracks get in each other's way
+- True Ratio (`true_ratio`, off by default): Classic, Bus and Vari-Mu reach the ratio you dial in. Without it they stop at 2:1, because they listen to their own output
 - Auto Release (`auto_release`, off by default): program-dependent release, Pro-C 2 style. Transients recover fast, sustained compression slowly; the Release knob sets the centre time
 - Unit tests for automation of every parameter, state round-trip, latency transitions, auto release and the loudness meter (EBU Tech 3341)
 

@@ -26,7 +26,7 @@ public:
     void resized() override {}
 
     void updateParameters (float threshold, float ratio, float knee, float range, float inputLevelDB);
-    void setStyle (int styleIndex);
+    void setStyle (int styleIndex, bool useTrueRatio);
 
 private:
     float threshold = -20.0f;
@@ -37,6 +37,7 @@ private:
     float curveGain (float inputDB) const;
     float inputLevel = -60.0f;
     int currentStyle = 0;
+    bool trueRatio = false;
 
     // Animated trail of recent operating points
     struct TrailPoint
@@ -55,12 +56,13 @@ struct CurveKey
     {
         float threshold = 0, ratio = 0, knee = 0, range = 0;
         int style = -1;
+        bool trueRatio = false;
         juce::Rectangle<float> bounds;
         bool operator== (const CurveKey& o) const
         {
             return juce::exactlyEqual (threshold, o.threshold) && juce::exactlyEqual (ratio, o.ratio)
                 && juce::exactlyEqual (knee, o.knee) && juce::exactlyEqual (range, o.range)
-                && style == o.style && bounds == o.bounds;
+                && style == o.style && trueRatio == o.trueRatio && bounds == o.bounds;
         }
     };
     CurveKey cachedCurveKey;

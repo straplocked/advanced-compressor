@@ -25,7 +25,7 @@ Requires CMake 3.25+, C++20 compiler, JUCE 8.0.18 (submodule). Builds Standalone
 - **Lock-free audio thread**: Parameters read via `std::atomic<float>*` in `CompressorParameterAttachment`. Never allocate, lock, or do I/O on the audio thread.
 - **Triple-buffered data transfer**: `TripleBuffer<T>` passes metering and FFT data from audio thread to UI thread without locks.
 - **Per-sample processing**: Compression runs sample-by-sample in `CompressorEngine::process()` for accurate envelope tracking.
-- **APVTS with Undo**: All 87 parameters managed via `juce::AudioProcessorValueTreeState` backed by `juce::UndoManager`. Parameter layout in `ParameterLayout.cpp`.
+- **APVTS with Undo**: All 88 parameters managed via `juce::AudioProcessorValueTreeState` backed by `juce::UndoManager`. Parameter layout in `ParameterLayout.cpp`.
 - **A/B comparison**: Two `ValueTree` snapshots swapped via `apvts.replaceState()`.
 
 ## Key Source Paths

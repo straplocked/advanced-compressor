@@ -71,6 +71,7 @@ inline juce::String getHelpText (const juce::String& componentID)
         { "bottom.analyzerPre",  "Analyzer Pre/Post \xe2\x80\x94 toggles whether the spectrum analyzer shows the signal before or after compression." },
 
         { "bottom.autoRelease",     "Auto Release \xe2\x80\x94 adapts the release to the music: fast after short peaks, slow in dense passages." },
+        { "bottom.trueRatio",       "True Ratio \xe2\x80\x94 Classic, Bus and Vari-Mu stay below 2:1 whatever the ratio knob says, like the vintage units. On, they compress as much as you dial in." },
         { "bottom.dryGain",         "Dry Gain \xe2\x80\x94 adds the untouched signal at this level (off to +30 dB). Alt-drag moves the wet gain the opposite way." },
         { "bottom.wetPan",          "Wet Pan \xe2\x80\x94 moves only the compressed signal between mid and side, or left and right." },
         { "bottom.wetPanMode",      "Wet Pan Mode \xe2\x80\x94 whether Wet Pan goes between mid and side or left and right." },

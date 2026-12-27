@@ -33,7 +33,8 @@ namespace StaticCurve
     }
 
     // Static gain change in dB for a steady input level (negative = reduction).
-    inline float gainDB (float inputDB, float threshold, float ratio, float knee, float range, int style)
+    inline float gainDB (float inputDB, float threshold, float ratio, float knee, float range, int style,
+                         bool trueRatio = false)
     {
         const auto behavior = getStyleBehavior (static_cast<CompressorStyle> (style));
         const float r = effectiveRatio (ratio, style);
@@ -54,12 +55,12 @@ namespace StaticCurve
 
         gc.setUpwardMode (behavior.upward);
 
-        if (behavior.feedback && ! behavior.upward)
+        if (usesFeedback (static_cast<CompressorStyle> (style), trueRatio))
         {
             // Feedback topology: the detector sees the output, so the steady
             // state satisfies out = in + g(out). Solve by bisection
             // (out - g(out) is monotonic). Note the effective ratio of this
-            // topology is at most 2:1 -- see docs/dsp.md.
+            // topology is at most 2:1, which True Ratio lifts -- see docs/dsp.md.
             float lo = inputDB - range - 1.0f, hi = inputDB;
             for (int i = 0; i < 40; ++i)
             {

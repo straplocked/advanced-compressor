@@ -15,13 +15,17 @@
 
 KneeDisplay::KneeDisplay() = default;
 
-void KneeDisplay::setStyle (int styleIndex) { currentStyle = styleIndex; }
+void KneeDisplay::setStyle (int styleIndex, bool useTrueRatio)
+{
+    currentStyle = styleIndex;
+    trueRatio = useTrueRatio;
+}
 
 // Helper: compute gain change for the current style -- the same curve the
 // DSP uses (style knee offset, ratio scale, variable ratio, range).
 float KneeDisplay::curveGain (float inputDB) const
 {
-    return StaticCurve::gainDB (inputDB, threshold, ratio, knee, range, currentStyle);
+    return StaticCurve::gainDB (inputDB, threshold, ratio, knee, range, currentStyle, trueRatio);
 }
 
 void KneeDisplay::updateParameters (float thresh, float rat, float kn, float rng, float inputDB)
@@ -102,7 +106,7 @@ void KneeDisplay::paint (juce::Graphics& g)
 
     // Transfer curve: rebuilt only when a setting or the size changes
     // (this repaints every UI tick because the operating point moves).
-    const CurveKey key { threshold, ratio, knee, range, currentStyle, bounds };
+    const CurveKey key { threshold, ratio, knee, range, currentStyle, trueRatio, bounds };
     if (! (key == cachedCurveKey) || cachedCurve.isEmpty())
     {
     cachedCurveKey = key;

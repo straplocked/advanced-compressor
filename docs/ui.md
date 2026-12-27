@@ -108,7 +108,7 @@ Hear GR, meter scale, analyzer Pre).
 
 **Source**: `ui/components/BottomControlStrip.h/cpp`
 
-- **Basic**: Threshold, Ratio, Style, Analyzer, Auto Gain, Auto Release, Attack, Release, Mix, Output
+- **Basic**: Threshold, Ratio, Style, Analyzer, Auto Gain, Auto Release, True Ratio (Classic, Bus and Vari-Mu only), Attack, Release, Mix, Output
 - **Advanced**: Knee, Range, Hold, Lookahead; Wet, Wet Pan, Dry, Link or M/S Amount, stereo mode;
   Input, pans, Drive, character mode and route
 - **Sidechain**: see below. The panel grows for its graph.
