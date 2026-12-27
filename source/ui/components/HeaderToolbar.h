@@ -28,9 +28,8 @@ public:
     void resized() override;
 
     std::function<void()> onPresetNameClicked;
-    std::function<void (bool)> onCompactChanged;
+    std::function<void (juce::Component&)> onViewClicked;
 
-    void setCompact (bool compact) { compactButton.setToggleState (compact, juce::dontSendNotification); }
     void updateABText();
 
 
@@ -55,7 +54,7 @@ private:
     juce::TextButton copyABButton { "A>B" };
     juce::TextButton midiLearnButton { "MIDI" };
     juce::TextButton bypassButton { "Bypass" };
-    juce::TextButton compactButton { "Mini" };
+    juce::TextButton viewButton { "View" };
 
     // APVTS attachments
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> deltaAttachment, bypassAttachment;

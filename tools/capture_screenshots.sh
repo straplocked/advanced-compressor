@@ -136,4 +136,7 @@ xdotool mousemove 5 $((H - 5)); sleep 2         # below the small window
 import -window root "$out/compact-mode.png"
 convert "$out/compact-mode.png" -crop ${W}x270+0+0 +repage "$out/compact-mode.png"
 
+# On a display and with a setting of its own
+libs/pfs-core/tools/capture_text_size.sh "$host" "$work/main.scene" "$out/text-size.png" $W $H 932 18
+
 echo "done"

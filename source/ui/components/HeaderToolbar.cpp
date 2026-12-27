@@ -146,7 +146,7 @@ HeaderToolbar::HeaderToolbar (AdvancedCompressorProcessor& p)
     };
     addAndMakeVisible (midiLearnButton);
 
-    // Bypass and compact mode
+    // Bypass and view
     auto setupToggle = [this] (juce::TextButton& button, const juce::String& id, juce::Colour onColour)
     {
         button.setComponentID (id);
@@ -160,8 +160,8 @@ HeaderToolbar::HeaderToolbar (AdvancedCompressorProcessor& p)
     setupToggle (bypassButton, "header.bypass", ColourPalette::meterRed());
     bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
         apvts, ParamIDs::kBypass, bypassButton);
-    setupToggle (compactButton, "header.compact", ColourPalette::thresholdAccent());
-    compactButton.onClick = [this] { if (onCompactChanged) onCompactChanged (compactButton.getToggleState()); };
+    setupIconButton (viewButton, "header.view");
+    viewButton.onClick = [this] { if (onViewClicked) onViewClicked (viewButton); };
 
     updateABText();
 }
@@ -227,9 +227,9 @@ void HeaderToolbar::resized()
 
     bounds.removeFromLeft (8);
 
-    // === Right side: Mini, MIDI, Delta, Bypass ===
-    auto compactArea = bounds.removeFromRight (36);
-    compactButton.setBounds (compactArea.withHeight (btnH).withCentre (compactArea.getCentre()));
+    // === Right side: View, MIDI, Delta, Bypass ===
+    auto viewArea = bounds.removeFromRight (40);
+    viewButton.setBounds (viewArea.withHeight (btnH).withCentre (viewArea.getCentre()));
     bounds.removeFromRight (4);
     auto midiArea = bounds.removeFromRight (36);
     midiLearnButton.setBounds (midiArea.withHeight (btnH).withCentre (midiArea.getCentre()));
