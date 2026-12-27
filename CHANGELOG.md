@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - The preset name shows when a setting has changed since loading, and is kept with the session
 - Sidechain tab: trigger source (track, external, MIDI, host sync), sidechain level, listen, and an interactive EQ graph with the spectrum of the trigger
 - Sidechain EQ: every band has 11 shapes (new: notch, band pass, tilt shelf, all pass, brickwall cuts), Q, slope and channel (stereo, left, right, mid, side)
+- Sidechain EQ graph with the gestures of Advanced EQ: select several bands (box, Shift-click) and move them together, type values (also notes such as A4), copy and paste bands between instances, arrow keys. Moving bands is one undo step
 - Host sync speed (50-200%) and length (1-100%)
 - Dry Gain, Wet Pan (mid/side or left/right), M/S Amount, Character route (before or after the compression)
 - Maximum lookahead: a fixed latency, so the lookahead can be automated without a gap

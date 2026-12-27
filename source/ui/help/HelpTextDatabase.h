@@ -93,7 +93,7 @@ inline juce::String getHelpText (const juce::String& componentID)
         { "sc.syncShape",           "Shape \xe2\x80\x94 course of each pulse." },
         { "sc.syncSpeed",           "Speed \xe2\x80\x94 speeds the pulses up or down: 67% gives dotted notes, 150% triplets." },
         { "sc.syncLength",          "Length \xe2\x80\x94 how much of each period the pulse fills." },
-        { "sc.graph",                 "Sidechain EQ \xe2\x80\x94 shapes what the detector hears, not the sound. Drag a dot, double-click to add a band, scroll for Q, Alt-click to switch off, right-click for shapes." },
+        { "sc.graph",                 "Sidechain EQ \xe2\x80\x94 shapes what the detector hears, not the sound. Drag dots, double-click to add a band or type values, drag a box to select several, scroll for Q, right-click for more." },
         { "sc.bandOn",              "Band On \xe2\x80\x94 switches the selected band on or off." },
         { "sc.bandShape",           "Shape \xe2\x80\x94 bell, shelves, cuts, notch, band pass, tilt, all pass or brickwall." },
         { "sc.bandSlope",           "Slope \xe2\x80\x94 steepness of a cut (6 to 96 dB/oct)." },

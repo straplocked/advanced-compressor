@@ -13,6 +13,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <functional>
+#include <map>
 #include <vector>
 
 // Undo history that only contains user edits.
@@ -60,6 +61,23 @@ public:
         record (std::move (idx), std::move (b), std::move (a));
     }
 
+    // All gestures while one of these exists (e.g. a drag that moves several
+    // bands) are a single undo step.
+    class Group
+    {
+    public:
+        explicit Group (ParameterUndo& u) : owner (u) { ++owner.groupDepth; }
+        ~Group()
+        {
+            if (--owner.groupDepth == 0)
+                owner.recordGroup();
+        }
+
+    private:
+        ParameterUndo& owner;
+        JUCE_DECLARE_NON_COPYABLE (Group)
+    };
+
 private:
     struct SetParameters : juce::UndoableAction
     {
@@ -90,6 +108,21 @@ private:
         undoManager.beginNewTransaction();
         // perform() re-applies the "after" values, which are already current: no-op.
         undoManager.perform (new SetParameters (*this, std::move (idx), std::move (b), std::move (a)));
+    }
+
+    void recordGroup()
+    {
+        std::vector<int> idx;
+        std::vector<float> b, a;
+        for (const auto& [index, start] : grouped)
+            if (const float now = processor.getParameters()[index]->getValue(); ! juce::exactlyEqual (now, start))
+            {
+                idx.push_back (index);
+                b.push_back (start);
+                a.push_back (now);
+            }
+        grouped.clear();
+        record (std::move (idx), std::move (b), std::move (a));
     }
 
     void apply (const std::vector<int>& indices, const std::vector<float>& values)
@@ -127,6 +160,12 @@ private:
             return;
         inGesture[(size_t) index] = false;
         const float now = processor.getParameters()[index]->getValue();
+        if (groupDepth > 0)
+        {
+            // Of several gestures on one parameter the first start counts
+            grouped.try_emplace (index, gestureStart[(size_t) index]);
+            return;
+        }
         if (now != gestureStart[(size_t) index])
             record ({ index }, { gestureStart[(size_t) index] }, { now });
     }
@@ -135,5 +174,7 @@ private:
     juce::UndoManager& undoManager;
     std::vector<float> gestureStart;
     std::vector<bool> inGesture;
+    std::map<int, float> grouped;       // parameter index, value before the group
+    int groupDepth = 0;
     bool suppress = false;
 };
