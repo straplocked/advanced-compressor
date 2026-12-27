@@ -31,9 +31,8 @@ struct Settings
     std::vector<Setting> more {};
 };
 
-/** The trigger hears only what is above or below a frequency. */
+/** The trigger hears only what is above a frequency. */
 std::vector<Setting> hearAbove (float frequency) { return { { ParamIDs::kSCLCOn, 1 }, { ParamIDs::kSCLCFreq, frequency }, { ParamIDs::kSCLCSlope, 2 } }; }
-std::vector<Setting> hearBelow (float frequency) { return { { ParamIDs::kSCHCOn, 1 }, { ParamIDs::kSCHCFreq, frequency }, { ParamIDs::kSCHCSlope, 2 } }; }
 
 enum Division { whole, half, quarter, eighth, sixteenth };
 enum Shape { square, triangle, sine, sawtooth };
