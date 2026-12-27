@@ -53,6 +53,10 @@ A professional dynamics compressor audio plugin built with [JUCE 8](https://juce
 | **Upward** | RMS | Feedforward | Boosts signals below threshold |
 | **TTM** | RMS | Feedforward | Downward + upward compression in three bands |
 
+Classic, Bus and Vari-Mu listen to their own output, which keeps them below 2:1. Switch on **True Ratio** and they reach the ratio you dial in.
+
+![True Ratio](docs/images/true-ratio.gif)
+
 ## Character Modes
 
 | Mode | Description |

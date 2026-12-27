@@ -8,6 +8,7 @@ add_executable(AdvancedCompressorTests
     FeatureTests.cpp
     LatencyTransitionTests.cpp
     AutoReleaseTests.cpp
+    TrueRatioTests.cpp
     AutomationTests.cpp
     LoudnessMeterTests.cpp
 )

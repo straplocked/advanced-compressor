@@ -28,13 +28,13 @@ void CompressorCore::reset()
     feedbackGR = 0.0f;
 }
 
-void CompressorCore::setStyle (CompressorStyle style)
+void CompressorCore::setStyle (CompressorStyle style, bool trueRatio)
 {
     auto behavior = getStyleBehavior (style);
     detector.setMode (behavior.usePeak, behavior.useRMS);
     envelope.setStyle (style);
     gainComputer.setVariableRatio (behavior.variableRatio);
-    feedbackMode = behavior.feedback;
+    feedbackMode = usesFeedback (style, trueRatio);
 
     upwardMode = behavior.upward;
     ttmMode = behavior.ttm;

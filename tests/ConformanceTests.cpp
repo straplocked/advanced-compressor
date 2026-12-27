@@ -56,6 +56,11 @@ namespace
         };
         c.busy = { { "clean", working (0, 100.0f) },
                    { "classic (feedback), mix 50%", working (1, 50.0f) },
+                   { "bus, true ratio", [=] (AudioProcessor& p)
+                   {
+                       working (5, 100.0f) (p);
+                       setParam (p, ParamIDs::kTrueRatio, 1.0f);
+                   } },
                    { "opto", working (2, 100.0f) },
                    { "TTM", working (13, 100.0f) },
                    { "tube + sidechain EQ + 4x", [=] (AudioProcessor& p)

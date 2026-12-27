@@ -25,7 +25,7 @@ public:
     void prepare (double sampleRate);
     void reset();
 
-    void setStyle (CompressorStyle style);
+    void setStyle (CompressorStyle style, bool trueRatio = false);
     void setThreshold (float dB);
     void setRatio (float ratio);
     void setKnee (float dB);

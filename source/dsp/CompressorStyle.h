@@ -81,3 +81,10 @@ inline StyleBehavior getStyleBehavior (CompressorStyle style)
     }
     return { true, false, false, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f, false, false, false, false, false };
 }
+
+/** Whether the detector hears the output. That keeps the ratio below 2:1, so
+    True Ratio makes the feedback styles listen to the input instead. */
+inline bool usesFeedback (CompressorStyle style, bool trueRatio)
+{
+    return getStyleBehavior (style).feedback && ! trueRatio;
+}

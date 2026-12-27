@@ -12,7 +12,7 @@ Advanced Compressor follows the same architecture as Advanced EQ: a JUCE `AudioP
 │                                                     │
 │  ┌─────────────────────┐  ┌──────────────────────┐  │
 │  │  APVTS              │  │  CompressorParam-    │  │
-│  │  (87 parameters)    │──│  Attachment          │  │
+│  │  (88 parameters)    │──│  Attachment          │  │
 │  │                     │  │  (atomic<float>*)    │  │
 │  └─────────────────────┘  └──────────────────────┘  │
 │                                      │              │
@@ -131,7 +131,7 @@ Plugin state is saved/restored as XML via APVTS:
 <AdvancedCompressorState>
   <PARAM id="threshold" value="-20.0"/>
   <PARAM id="ratio" value="4.0"/>
-  <!-- ... all 87 parameters ... -->
+  <!-- ... all 88 parameters ... -->
 </AdvancedCompressorState>
 ```
 

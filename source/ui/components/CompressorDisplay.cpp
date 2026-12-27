@@ -166,7 +166,7 @@ void CompressorDisplay::timerCallback()
 
         // The dot follows what the detector hears: with a sidechain that is
         // not the input
-        kneeDisplay.setStyle (params.style);
+        kneeDisplay.setStyle (params.style, params.trueRatio);
         kneeDisplay.updateParameters (params.threshold, params.ratio, params.knee, params.range,
                                       processor.getCompressorEngine().getTriggerLevelDB());
 

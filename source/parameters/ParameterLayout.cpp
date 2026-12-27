@@ -446,6 +446,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         addChoice (band.channel, name + " Channel", ParamIDs::getSCChannelNames(), 0);
     }
 
+    // Feedback styles reach the dialled ratio. Off by default so saved sessions sound the same.
+    addBool (ParamIDs::kTrueRatio, "True Ratio", false);
+
     return layout;
 }
 

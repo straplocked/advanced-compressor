@@ -14,7 +14,7 @@ Complete listing of all source files with descriptions.
 | File | Description |
 |------|-------------|
 | `CompressorEngine.h/cpp` | Top-level DSP chain. Orchestrates input gain/pan, sidechain routing, M/S encoding, per-sample compression with stereo linking, lookahead delay, auto gain, dry/wet mix, output gain/pan, and metering. |
-| `CompressorCore.h/cpp` | Per-channel compressor combining LevelDetector, GainComputer, and EnvelopeFollower. Supports feedback topology for Classic and Bus styles. |
+| `CompressorCore.h/cpp` | Per-channel compressor combining LevelDetector, GainComputer, and EnvelopeFollower. Supports feedback topology for Classic, Bus and Vari-Mu, switched off by True Ratio. |
 | `LevelDetector.h/cpp` | Audio level detection. Instantaneous peak, one-pole RMS smoothing, and combined peak+RMS mode. Output in dBFS. |
 | `GainComputer.h/cpp` | Static transfer characteristic. Computes gain reduction from input level using soft-knee with threshold, ratio, knee width, and range parameters. |
 | `EnvelopeFollower.h/cpp` | Ballistics shaping for gain reduction. One-pole attack/release with hold, opto two-stage release (LDR model), and program-dependent release. Scales user timing values per `StyleBehavior`. |

@@ -39,6 +39,7 @@ struct CompressorParameters
     float lookaheadMs = 0.0f;
     int   lookaheadMax = 0;       // getMaxLookaheadNames(): 0 = latency follows the knob
     bool  autoRelease = false;
+    bool  trueRatio = false;
     int   style       = 0;
 
     float inputGain   = 0.0f;
@@ -97,6 +98,7 @@ public:
         rawHold        = apvts.getRawParameterValue (ParamIDs::kHold);
         rawLookahead   = apvts.getRawParameterValue (ParamIDs::kLookahead);
         rawAutoRelease = apvts.getRawParameterValue (ParamIDs::kAutoRelease);
+        rawTrueRatio = apvts.getRawParameterValue (ParamIDs::kTrueRatio);
         rawStyle       = apvts.getRawParameterValue (ParamIDs::kCompStyle);
 
         rawInputGain   = apvts.getRawParameterValue (ParamIDs::kInputGain);
@@ -158,6 +160,7 @@ public:
         p.holdMs      = rawHold->load();
         p.lookaheadMs = rawLookahead->load();
         p.autoRelease = rawAutoRelease->load() >= 0.5f;
+        p.trueRatio = rawTrueRatio->load() >= 0.5f;
         p.style       = (int) rawStyle->load();
 
         p.inputGain   = rawInputGain->load();
@@ -217,6 +220,7 @@ private:
     std::atomic<float>* rawHold        = nullptr;
     std::atomic<float>* rawLookahead   = nullptr;
     std::atomic<float>* rawAutoRelease = nullptr;
+    std::atomic<float>* rawTrueRatio = nullptr;
     std::atomic<float>* rawStyle       = nullptr;
 
     std::atomic<float>* rawInputGain   = nullptr;
