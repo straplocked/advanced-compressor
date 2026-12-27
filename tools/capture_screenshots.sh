@@ -89,6 +89,17 @@ glide $((dot_x - 130)) $((dot_y - 60)) $((dot_x + 60)) $((dot_y + 40)) 30; sleep
 glide $((dot_x + 60)) $((dot_y + 40)) $dot_x $dot_y 20; xdotool mouseup 1; park
 endrec
 
+# Two bands at once, then a typed frequency
+record sidechain-eq-bands 9
+sleep 0.4
+xdotool mousemove 540 370; sleep 0.3; xdotool mousedown 1
+glide 540 370 790 500 20; sleep 0.3; xdotool mouseup 1; sleep 0.3
+xdotool mousemove $dot_x $dot_y; sleep 0.3; xdotool mousedown 1
+glide $dot_x $dot_y $((dot_x - 70)) $((dot_y - 35)) 20; sleep 0.3; xdotool mouseup 1; sleep 0.5
+xdotool click --repeat 2 --delay 80 1; sleep 0.6
+xdotool type --delay 120 "1.2k"; sleep 0.4; xdotool key Tab; sleep 0.6; xdotool key Return; park
+endrec
+
 # The curve of the Bus style bends further with True Ratio
 tab 0 $SIDECHAIN_Y
 apply <<'S'

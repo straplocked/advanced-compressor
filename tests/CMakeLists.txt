@@ -4,6 +4,7 @@ add_executable(AdvancedCompressorTests
     TestMain.cpp
     DSPTests.cpp
     ProcessorTests.cpp
+    SidechainGraphTests.cpp
     ConformanceTests.cpp
     FeatureTests.cpp
     LatencyTransitionTests.cpp

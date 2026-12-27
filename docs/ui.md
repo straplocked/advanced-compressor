@@ -121,13 +121,26 @@ Left: the trigger (Internal, External, MIDI, Host Sync), its level, Listen, and 
 of the pulses. Right: the EQ graph with the spectrum of the trigger signal, and the settings
 of the selected band.
 
+The gestures are those of Advanced EQ. They apply to all selected bands, and each is one
+undo step. The controls below the graph show the band with the bright ring.
+
 | In the graph | Effect |
 |--------------|--------|
-| Drag a dot | frequency and gain; Shift for fine steps |
-| Double-click | adds a band; near an edge a cut |
-| Wheel | Q, or the slope of a cut |
-| Alt-click, Delete | switches a band off |
-| Right-click | shape, slope, channel, reset |
+| Drag a dot | frequency and gain; Shift: fine, Alt: one direction only, Cmd: frequency and Q |
+| Drag the background | selects the bands in the box (Shift: in addition) |
+| Shift- or Cmd-click, Cmd-A, Esc | adds a band to the selection or takes it out; all; only one |
+| Double-click a dot, Return | type values: `120`, `2.5k`, `A4`. Tab goes on to gain and Q |
+| Double-click elsewhere | adds a band; near an edge a cut |
+| Wheel | Q, or the slope of a cut; Cmd: gain |
+| Arrow keys | frequency and gain; Cmd-up/down: Q; Shift: fine |
+| Cmd-C, Cmd-V | copy the bands, paste them into free ones, also in another instance |
+| Alt-click, Delete | switches bands off |
+| Cmd-Alt-click | next shape |
+| Right-click | shape, slope, channel, invert, reset, copy, paste; on the background: add, copy all |
+
+Cmd is Ctrl on Windows and Linux.
+
+![Several bands at once, and typed values](images/sidechain-eq-bands.gif)
 
 #### SidechainMeterRing
 

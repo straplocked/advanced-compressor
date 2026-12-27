@@ -147,7 +147,11 @@ void SidechainPanel::attachBand()
     qAttachment = std::make_unique<APVTS::SliderAttachment> (apvts, ids.q, bandQ);
     // Set after the attachments, which bring their own
     bandFreq.textFromValueFunction = [] (double v) { return v < 1000.0 ? juce::String (juce::roundToInt (v)) + " Hz" : pfs::ValueText::fixed (v / 1000.0, 2) + " kHz"; };
-    bandFreq.valueFromTextFunction = [] (const juce::String& t) { return t.getDoubleValue() * (t.containsIgnoreCase ("k") ? 1000.0 : 1.0); };
+    bandFreq.valueFromTextFunction = [this] (const juce::String& t)
+    {
+        const float freq = SidechainBandEditor::parseFrequency (t);
+        return freq > 0.0f ? (double) freq : bandFreq.getValue();
+    };
     bandGain.textFromValueFunction = [] (double v) { return pfs::ValueText::fixed (v, 1) + " dB"; };
     bandQ.textFromValueFunction = [] (double v) { return juce::String (v, 2); };
     for (auto* bar : { &bandFreq, &bandGain, &bandQ })

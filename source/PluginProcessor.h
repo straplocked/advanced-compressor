@@ -75,6 +75,7 @@ public:
     PresetManager& getPresetManager()   { return presetManager; }
     CompressorParameterAttachment& getParameterAttachment() { return paramAttachment; }
     juce::UndoManager& getUndoManager() { return undoManager; }
+    ParameterUndo& getParameterUndo() { return *parameterUndo; }
     MIDILearnManager& getMIDILearnManager() { return midiLearnManager; }
 
     // A/B comparison
