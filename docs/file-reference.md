@@ -56,9 +56,8 @@ Complete listing of all source files with descriptions.
 
 | File | Description |
 |------|-------------|
-| `PresetData.h` | `CompressorPresetData` struct (threshold, ratio, knee, range, attack, release, hold, style, mix, outputGain) and `Preset` struct (name, category, data, factory flag, source file). |
-| `PresetManager.h/cpp` | Preset management: browse, apply, save, delete. Loads factory presets and scans user presets from disk. Listener interface for change notifications. |
-| `FactoryPresets.h/cpp` | 19 factory presets across 5 categories (Vocal, Drums, Bus, Mastering, Creative). |
+| `PresetManager.h/cpp` | Which parameters presets leave alone, and the upgrade of old states. Everything else is `pfs::PresetLibrary` in pfs-core. |
+| `FactoryPresets.h/cpp` | 76 factory presets. |
 
 ## UI Components (`source/ui/components/`)
 

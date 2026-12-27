@@ -127,7 +127,7 @@ Docs images: `tools/capture_screenshots.sh` (Linux, Xvfb).
 ## Common Tasks
 
 - **Change compression behavior**: Modify `StyleBehavior` values in `CompressorStyle.h`
-- **Add a factory preset**: Add to the appropriate getter in `FactoryPresets.cpp`
+- **Add a factory preset**: Add to the list in `FactoryPresets.cpp`, with a hint (docs/presets.md)
 - **Change UI colors**: Edit `ColourPalette.h`
 - **Adjust parameter ranges**: Edit `Constants.h` and `ParameterLayout.cpp`
 - **Add a new DSP stage**: Integrate in `CompressorEngine::process()`

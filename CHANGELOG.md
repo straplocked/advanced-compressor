@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ## [Unreleased]
 
 ### Added
+- 76 factory presets sorted by what you put them on: vocals, talk and comedy, drums, guitars, bass, keys and synths, jams, buses, mastering. Each has a hint that says what to adjust first
+- User presets: save, overwrite and rename with your own categories; export one, all or the current settings to a single file; import by dragging files or folders onto the plugin
+- The preset name shows when a setting has changed since loading, and is kept with the session
 - Sidechain tab: trigger source (track, external, MIDI, host sync), sidechain level, listen, and an interactive EQ graph with the spectrum of the trigger
 - Sidechain EQ: every band has 11 shapes (new: notch, band pass, tilt shelf, all pass, brickwall cuts), Q, slope and channel (stereo, left, right, mid, side)
 - Host sync speed (50-200%) and length (1-100%)

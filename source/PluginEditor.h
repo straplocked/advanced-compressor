@@ -22,7 +22,8 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <juce_opengl/juce_opengl.h>
 
-class AdvancedCompressorEditor : public juce::AudioProcessorEditor
+class AdvancedCompressorEditor : public juce::AudioProcessorEditor,
+                                 public pfs::PresetDropTarget
 {
 public:
     explicit AdvancedCompressorEditor (AdvancedCompressorProcessor&);

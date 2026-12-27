@@ -19,7 +19,6 @@ HeaderToolbar::HeaderToolbar (AdvancedCompressorProcessor& p)
     : processor (p),
       presetManager (p.getPresetManager())
 {
-    presetManager.addListener (this);
     auto& apvts = processor.getAPVTS();
 
     auto setupIconButton = [this] (juce::TextButton& button, const juce::String& id)
@@ -46,7 +45,7 @@ HeaderToolbar::HeaderToolbar (AdvancedCompressorProcessor& p)
     setupIconButton (saveButton, "header.savePreset");
     saveButton.onClick = [this] { showSaveMenu(); };
 
-    updatePresetName();
+    presetActions.onTitleChange ([this] (const juce::String& title) { presetNameButton.setButtonText (title); });
 
     // Undo / Redo
     setupIconButton (undoButton, "header.undo");
@@ -175,7 +174,6 @@ void HeaderToolbar::updateABText()
 
 HeaderToolbar::~HeaderToolbar()
 {
-    presetManager.removeListener (this);
     deltaAttachment.reset();
 }
 
@@ -265,49 +263,12 @@ void HeaderToolbar::resized()
     presetNameButton.setBounds (presetArea.withHeight (btnH).withCentre (presetArea.getCentre()));
 }
 
-void HeaderToolbar::presetChanged() { updatePresetName(); }
-void HeaderToolbar::updatePresetName() { presetNameButton.setButtonText (presetManager.getCurrentPresetName()); }
-
 void HeaderToolbar::showSaveMenu()
 {
     juce::PopupMenu menu;
-    menu.addItem (1, "Save as preset...");
+    menu.setLookAndFeel (&getLookAndFeel());
+    presetActions.addMenuItems (menu);
     menu.addSeparator();
-    menu.addItem (2, "Copy settings");
-    menu.addItem (3, "Paste settings");
-    menu.addSeparator();
-    menu.addItem (4, "Start new instances with these settings");
-    menu.addItem (5, "Start new instances with the factory settings", presetManager.hasUserDefault());
-
-    juce::Component::SafePointer<HeaderToolbar> safe (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&saveButton), [safe] (int result)
-    {
-        if (safe == nullptr)
-            return;
-        auto& presets = safe->presetManager;
-        if (result == 1)      safe->showSaveDialog();
-        else if (result == 2) presets.copySettings();
-        else if (result == 3) presets.pasteSettings();
-        else if (result == 4) presets.saveUserDefault();
-        else if (result == 5) presets.clearUserDefault();
-    });
-}
-
-void HeaderToolbar::showSaveDialog()
-{
-    auto* nameEditor = new juce::AlertWindow ("Save Preset", "Enter a name for your preset:", juce::MessageBoxIconType::NoIcon);
-    nameEditor->addTextEditor ("name", presetManager.getCurrentPresetName(), "Preset name:");
-    nameEditor->addButton ("Save", 1);
-    nameEditor->addButton ("Cancel", 0);
-
-    nameEditor->enterModalState (true, juce::ModalCallbackFunction::create (
-        [this, nameEditor] (int result)
-        {
-            if (result == 1)
-            {
-                auto name = nameEditor->getTextEditorContents ("name");
-                presetManager.saveCurrentAsPreset (name);
-            }
-            delete nameEditor;
-        }), false);
+    presetActions.addSettingsItems (menu);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&saveButton).withDeletionCheck (*this));
 }
