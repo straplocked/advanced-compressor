@@ -161,6 +161,7 @@ void AdvancedCompressorProcessor::render (juce::AudioBuffer<float>& buffer, juce
 
     // Process MIDI learn CC mappings
     midiLearnManager.processMidi (midiMessages);
+    programs.processMidi (midiMessages);
 
     // Process compression
     compressorEngine.process (mainBuffer, sidechainBuffer, midiMessages, getPlayHead());
