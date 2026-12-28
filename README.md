@@ -29,6 +29,7 @@ A professional dynamics compressor audio plugin built with [JUCE 8](https://juce
 - **Real-Time Spectrum Analyzer** with pre/post display
 - **76 factory presets** for vocals, talk and comedy, drums, guitars, bass, synths, jams, buses and mastering, each with a hint
 - **Your own presets:** save, rename, export one or all to a single file, import by drag and drop
+- **MIDI program change** switches presets from a MIDI clip or controller ([how](docs/presets.md#switching-presets-by-midi))
 - **Input/Output Gain and Pan** controls
 - **Hover Help** -- hold your cursor over any control for 1.3 seconds to see a contextual tooltip
 - **Host-Synced Rhythmic Compression** -- tempo-synced triggering with square, triangle, sine, and sawtooth shapes, free speed and length
