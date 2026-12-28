@@ -35,7 +35,7 @@ Advanced Compressor follows the same architecture as Advanced EQ: a JUCE `AudioP
            │                          │
            ▼                          ▼
 ┌─────────────────────────────────────────────────────┐
-│  AdvancedCompressorEditor (AudioProcessorEditor)    │
+│  AdvancedCompressorEditor (pfs::ScaledEditor)       │
 │                                                     │
 │  ┌─────────────────────────────────────────────┐    │
 │  │  HeaderToolbar (36 px)                      │    │

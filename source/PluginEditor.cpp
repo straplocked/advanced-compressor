@@ -15,7 +15,7 @@
 #include "ui/LookAndFeel/ColourPalette.h"
 
 AdvancedCompressorEditor::AdvancedCompressorEditor (AdvancedCompressorProcessor& p)
-    : AudioProcessorEditor (&p),
+    : ScaledEditor (p),
       compressor (p),
       headerToolbar (p),
       compressorDisplay (p),
@@ -29,12 +29,12 @@ AdvancedCompressorEditor::AdvancedCompressorEditor (AdvancedCompressorProcessor&
     p.editorOpened();
     setLookAndFeel (&lookAndFeel);
 
-    addAndMakeVisible (headerToolbar);
-    addAndMakeVisible (compressorDisplay);
-    addChildComponent (compactMeters);
-    addAndMakeVisible (controlStrip);
-    addChildComponent (presetBrowser);  // hidden initially
-    addAndMakeVisible (helpOverlay);
+    content.addAndMakeVisible (headerToolbar);
+    content.addAndMakeVisible (compressorDisplay);
+    content.addChildComponent (compactMeters);
+    content.addAndMakeVisible (controlStrip);
+    content.addChildComponent (presetBrowser);  // hidden initially
+    content.addAndMakeVisible (helpOverlay);
 
     // Preset name click - toggle browser panel
     headerToolbar.onPresetNameClicked = [this]
@@ -49,7 +49,7 @@ AdvancedCompressorEditor::AdvancedCompressorEditor (AdvancedCompressorProcessor&
             headerToolbar.onPresetNameClicked();
         presetBrowser.importFiles (files);
     };
-    headerToolbar.onCompactChanged = [this] (bool on) { compactAttachment.setValueAsCompleteGesture (on ? 1.0f : 0.0f); };
+    headerToolbar.onViewClicked = [this] (juce::Component& button) { showViewMenu (button); };
     compressorDisplay.onMeterFrame = [this] (const MeterFrame& frame, float scale)
     {
         if (compact)
@@ -60,9 +60,9 @@ AdvancedCompressorEditor::AdvancedCompressorEditor (AdvancedCompressorProcessor&
         if (compact)
         {
             updateSizeLimits();
-            setSize (getWidth(), getCompactHeight());
+            setContentSize (getChosenSize().x, getCompactHeight());
         }
-        resized();
+        layoutContent();
     };
 
     setWantsKeyboardFocus (true);
@@ -70,7 +70,7 @@ AdvancedCompressorEditor::AdvancedCompressorEditor (AdvancedCompressorProcessor&
     updateSizeLimits();
 
     fullHeight = saved.y > 0 ? juce::jlimit (kMinHeight, kMaxHeight, saved.y) : Constants::kDefaultEditorHeight;
-    setSize (saved.x > 0 ? juce::jlimit (kMinWidth, kMaxWidth, saved.x) : Constants::kDefaultEditorWidth, fullHeight);
+    setContentSize (saved.x > 0 ? juce::jlimit (kMinWidth, kMaxWidth, saved.x) : Constants::kDefaultEditorWidth, fullHeight);
     compactAttachment.sendInitialUpdate();
 }
 
@@ -80,7 +80,7 @@ AdvancedCompressorEditor::~AdvancedCompressorEditor()
     setLookAndFeel (nullptr);
 }
 
-void AdvancedCompressorEditor::paint (juce::Graphics& g)
+void AdvancedCompressorEditor::paintContent (juce::Graphics& g)
 {
     g.fillAll (ColourPalette::background());
 }
@@ -89,7 +89,7 @@ int AdvancedCompressorEditor::getStripHeight() const
 {
     const int wanted = controlStrip.getPreferredHeight();
     // The sidechain graph may not push the display out of a small window
-    return compact ? wanted : juce::jmin (wanted, juce::jmax (200, getHeight() * 11 / 20));
+    return compact ? wanted : juce::jmin (wanted, juce::jmax (200, content.getHeight() * 11 / 20));
 }
 
 int AdvancedCompressorEditor::getCompactHeight() const
@@ -100,9 +100,9 @@ int AdvancedCompressorEditor::getCompactHeight() const
 void AdvancedCompressorEditor::updateSizeLimits()
 {
     if (compact)
-        setResizeLimits (kMinWidth, getCompactHeight(), kMaxWidth, getCompactHeight());
+        setContentLimits (kMinWidth, getCompactHeight(), kMaxWidth, getCompactHeight());
     else
-        setResizeLimits (kMinWidth, kMinHeight, kMaxWidth, kMaxHeight);
+        setContentLimits (kMinWidth, kMinHeight, kMaxWidth, kMaxHeight);
 }
 
 void AdvancedCompressorEditor::setCompact (bool shouldBeCompact)
@@ -110,17 +110,34 @@ void AdvancedCompressorEditor::setCompact (bool shouldBeCompact)
     if (compact == shouldBeCompact)
         return;
     if (shouldBeCompact)
-        fullHeight = getHeight();
+        fullHeight = getChosenSize().y;
     compact = shouldBeCompact;
 
     compressorDisplay.setVisible (! compact);
     compactMeters.setVisible (compact);
     presetBrowser.setVisible (false);
-    headerToolbar.setCompact (compact);
 
     updateSizeLimits();
-    setSize (getWidth(), compact ? getCompactHeight() : fullHeight);
-    resized();
+    setContentSize (getChosenSize().x, compact ? getCompactHeight() : fullHeight);
+    layoutContent();
+}
+
+void AdvancedCompressorEditor::sizePicked (int width, int height)
+{
+    if (compact)
+        compactAttachment.setValueAsCompleteGesture (0.0f);
+    setContentSize (width, height);
+}
+
+void AdvancedCompressorEditor::showViewMenu (juce::Component& button)
+{
+    juce::PopupMenu menu;
+    menu.setLookAndFeel (&getLookAndFeel());
+    menu.addItem ("Mini view", true, compact, [this] { compactAttachment.setValueAsCompleteGesture (compact ? 0.0f : 1.0f); });
+    addViewItems (menu, { { "Small", kMinWidth, 540 },
+                          { "Medium", Constants::kDefaultEditorWidth, Constants::kDefaultEditorHeight },
+                          { "Large", 1400, 900 } });
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&button).withDeletionCheck (*this));
 }
 
 bool AdvancedCompressorEditor::keyPressed (const juce::KeyPress& key)
@@ -141,9 +158,9 @@ bool AdvancedCompressorEditor::keyPressed (const juce::KeyPress& key)
     return false;
 }
 
-void AdvancedCompressorEditor::resized()
+void AdvancedCompressorEditor::layoutContent()
 {
-    auto bounds = getLocalBounds();
+    auto bounds = content.getLocalBounds();
 
     headerToolbar.setBounds (bounds.removeFromTop (kHeaderHeight));
     controlStrip.setBounds (bounds.removeFromBottom (getStripHeight()));
@@ -157,9 +174,9 @@ void AdvancedCompressorEditor::resized()
         compressorDisplay.setBounds (bounds);
         presetBrowser.setBounds (bounds.removeFromRight (350));
     }
-    compressor.setEditorSize (getWidth(), compact ? fullHeight : getHeight());
+    compressor.setEditorSize (getChosenSize().x, compact ? fullHeight : getChosenSize().y);
 
     // Help overlay covers everything
-    helpOverlay.setBounds (getLocalBounds());
+    helpOverlay.setBounds (content.getLocalBounds());
     helpOverlay.toFront (false);
 }

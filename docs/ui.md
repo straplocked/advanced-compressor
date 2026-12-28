@@ -3,7 +3,7 @@
 ## Layout
 
 The editor is a header, the display and a bottom panel with three tabs. Default size 960x620,
-resizable from 860x495 to 1800x1350; the size is kept with the session.
+resizable from 860x495 to 1800x1350 at 100 %; the size is kept with the session.
 
 | Basic | Advanced |
 |---|---|
@@ -12,6 +12,18 @@ resizable from 860x495 to 1800x1350; the size is kept with the session.
 | Sidechain | Mini |
 |---|---|
 | ![Sidechain tab](images/sidechain-tab.png) | ![Mini](images/compact-mode.png) |
+
+### Window and text size
+
+The **View** button in the header opens the sizes of the window (Mini view, Small, Medium, Large, Fill the screen) and **Text and controls**,
+which draws everything bigger, from 100 to 200 %, in the same layout.
+
+- The window size is saved with the session. The text size is one setting for all Advanced plugins
+  on this computer; windows that are already open follow when they are opened again.
+- A size that would not fit on the screen is greyed out. On a smaller screen the window opens with
+  the largest one that fits, and the setting stays.
+
+![The View menu, and the window with bigger text and controls](images/text-size.png)
 
 ### Mouse and keyboard
 

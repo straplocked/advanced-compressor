@@ -22,15 +22,13 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <juce_opengl/juce_opengl.h>
 
-class AdvancedCompressorEditor : public juce::AudioProcessorEditor,
+class AdvancedCompressorEditor : public pfs::ScaledEditor,
                                  public pfs::PresetDropTarget
 {
 public:
     explicit AdvancedCompressorEditor (AdvancedCompressorProcessor&);
     ~AdvancedCompressorEditor() override;
 
-    void paint (juce::Graphics&) override;
-    void resized() override;
     bool keyPressed (const juce::KeyPress& key) override;
 
     // Compact: controls and slim meters only
@@ -39,6 +37,10 @@ public:
     BottomControlStrip& getControlStrip() { return controlStrip; }
 
 private:
+    void paintContent (juce::Graphics&) override;
+    void layoutContent() override;
+    void sizePicked (int width, int height) override;
+    void showViewMenu (juce::Component& button);
     void updateSizeLimits();
     int getStripHeight() const;
     int getCompactHeight() const;

@@ -33,6 +33,7 @@ A professional dynamics compressor audio plugin built with [JUCE 8](https://juce
 - **Hover Help** -- hold your cursor over any control for 1.3 seconds to see a contextual tooltip
 - **Host-Synced Rhythmic Compression** -- tempo-synced triggering with square, triangle, sine, and sawtooth shapes, free speed and length
 - **Three tabs** -- Basic, Advanced and Sidechain, plus a Mini view with controls and slim meters only
+- **View menu** -- window sizes, and text and controls up to twice as big
 
 ## Compression Styles
 

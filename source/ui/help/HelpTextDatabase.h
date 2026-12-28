@@ -33,7 +33,7 @@ inline juce::String getHelpText (const juce::String& componentID)
         { "header.midiLearn",       "MIDI Learn \xe2\x80\x94 ties a hardware control to a parameter. Quicker: right-click any knob." },
 
         { "header.bypass",          "Bypass \xe2\x80\x94 passes the untouched signal, still in time with the other tracks." },
-        { "header.compact",         "Mini \xe2\x80\x94 hides the display and keeps the controls and slim meters." },
+        { "header.view",            "View \xe2\x80\x94 mini view, window sizes, and bigger text and controls." },
 
         // ==================== Display ====================
         { "display.compactMeters",  "Meters \xe2\x80\x94 input, gain reduction and output. The range follows Meter Scale." },
