@@ -33,10 +33,26 @@ AdvancedCompressorProcessor::AdvancedCompressorProcessor()
     {
         parameterUndo->performAsOneStep (change);
     });
+
+    pfs::SettingsPublisher::Plugin plugin;
+    plugin.controls = { ParamIDs::kThreshold, ParamIDs::kRatio, ParamIDs::kOutputGain, ParamIDs::kCompStyle,
+                        ParamIDs::kAttack, ParamIDs::kRelease, ParamIDs::kKnee, ParamIDs::kMix, ParamIDs::kRange,
+                        ParamIDs::kAutoGain, ParamIDs::kStereoLink, ParamIDs::kInputGain };
+    plugin.shortNames = { "", "", "Output", "Style", "", "", "", "", "", "", "", "Input" };
+    plugin.units = { " dB", ":1", " dB", "", " ms", " ms", " dB", " %", " dB", "", " %", " dB" };
+    plugin.bypass = ParamIDs::kBypass;
+    plugin.hostTrack = &hostTrack;
+    plugin.describe = [this] (pfs::link::InstanceState& state)
+    {
+        state.hasReduction = 1;
+        state.reductionDb = compressorEngine.getMeterData().getReduction();
+    };
+    settingsPublisher = std::make_unique<pfs::SettingsPublisher> (trackLink, apvts, undoManager, presetManager, plugin);
 }
 
 AdvancedCompressorProcessor::~AdvancedCompressorProcessor()
 {
+    settingsPublisher.reset();
     presetManager.setUndoableChangeHandler (nullptr);
     parameterUndo.reset();
 }
