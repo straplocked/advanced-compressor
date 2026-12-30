@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <pfs_core/pfs_core.h>
 #include <juce_graphics/juce_graphics.h>
 
 namespace ColourPalette
@@ -73,4 +74,10 @@ namespace ColourPalette
     inline juce::Colour ringMeterLow()     { return juce::Colour (0xff4caf50); }
     inline juce::Colour ringMeterMid()     { return juce::Colour (0xffffeb3b); }
     inline juce::Colour ringMeterHigh()    { return juce::Colour (0xffff5252); }
+
+    /** Colours for the shared window with the plugins of all tracks. */
+    inline pfs::ClashColours clashColours()
+    {
+        return { panelTop(), knobBackground(), gridLineStrong(), textBright(), textDim(), transferCurve() };
+    }
 }

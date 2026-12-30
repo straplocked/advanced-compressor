@@ -24,6 +24,7 @@ A professional dynamics compressor audio plugin built with [JUCE 8](https://juce
 - **Hear GR** -- listen to exactly what is being compressed
 - **Undo/Redo** with full parameter history
 - **Track Link** -- shares this track's spectrum, so the Clashes panel of Advanced EQ and Advanced MB can show where tracks mask each other. Display only
+- **[All plugins in one window](https://github.com/straplocked/pfs-core/blob/main/docs/all-plugins.md):** see and change the Advanced plugins of every track from here
 - **A/B Comparison** -- instantly switch between two parameter snapshots
 - **Delta Listen** mode -- monitor only the difference between wet and dry
 - **Real-Time Spectrum Analyzer** with pre/post display

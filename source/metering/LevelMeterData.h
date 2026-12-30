@@ -42,6 +42,8 @@ public:
     void pushInputLevel (const juce::AudioBuffer<float>& buffer);
     void pushOutputLevel (const juce::AudioBuffer<float>& buffer);
     void pushGainReduction (float grL, float grR);
+    /** The deepest of both channels in the last block, in dB (<= 0). Any thread. */
+    float getReduction() const { return reduction.load (std::memory_order_relaxed); }
 
     pfs::TripleBuffer<MeterFrame>& getBuffer() { return meterBuffer; }
 
@@ -53,4 +55,6 @@ private:
     MeterFrame currentFrame;
     LoudnessMeter loudnessMeter;
     double currentSampleRate = 44100.0;
+
+    std::atomic<float> reduction { 0.0f };
 };

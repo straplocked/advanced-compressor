@@ -61,6 +61,7 @@ void LevelMeterData::pushOutputLevel (const juce::AudioBuffer<float>& buffer)
 
 void LevelMeterData::pushGainReduction (float grL, float grR)
 {
+    reduction.store (juce::jmin (0.0f, grL, grR), std::memory_order_relaxed);
     currentFrame.grL = grL;
     currentFrame.grR = grR;
 }

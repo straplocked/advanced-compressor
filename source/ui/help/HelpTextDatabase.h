@@ -34,6 +34,13 @@ inline juce::String getHelpText (const juce::String& componentID)
 
         { "header.bypass",          "Bypass \xe2\x80\x94 passes the untouched signal, still in time with the other tracks." },
         { "header.view",            "View \xe2\x80\x94 mini view, window sizes, and bigger text and controls." },
+        { "header.all", "All plugins \xe2\x80\x94 the Advanced plugins of every track in one window. Change, bypass and copy any of them from here." },
+        { "all.track", "Track \xe2\x80\x94 click to keep it at the top." },
+        { "all.card", "Plugin \xe2\x80\x94 drag or click a value to change it, double-click for its default. Click the name to select it, with Shift or Cmd for several: the same control then moves on all of them. Double-click the name for a large view. The arrow has presets, copy, paste and undo." },
+        { "all.filter", "Filter \xe2\x80\x94 only shows the tracks with this in their name." },
+        { "all.kind", "Type \xe2\x80\x94 only shows one kind of plugin." },
+        { "all.size", "Size \xe2\x80\x94 larger cards with more controls, or more of them at once. Pinching does the same." },
+        { "all.close", "Close \xe2\x80\x94 back to this plugin. Esc does the same." },
 
         // ==================== Display ====================
         { "display.compactMeters",  "Meters \xe2\x80\x94 input, gain reduction and output. The range follows Meter Scale." },

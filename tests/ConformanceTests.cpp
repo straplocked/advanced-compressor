@@ -11,6 +11,7 @@
 #include <pfs_test/Presets.h>
 #include <pfs_test/TrackLink.h>
 #include <pfs_test/Window.h>
+#include <pfs_test/AllPlugins.h>
 #include "PluginProcessor.h"
 #include "parameters/ParameterIDs.h"
 
@@ -121,3 +122,4 @@ static pfs::test::ConformanceTests conformanceTests (makeConfig());
 static pfs::test::TrackLinkTests<AdvancedCompressorProcessor> trackLinkTests ("AdvancedCompressor");
 static pfs::test::PresetTests<AdvancedCompressorProcessor> presetTests ("AdvancedCompressor", "ratio");
 static pfs::test::WindowTests<AdvancedCompressorProcessor> windowTests ("AdvancedCompressor");
+static pfs::test::AllPluginsTests<AdvancedCompressorProcessor> allPluginsTests ("AdvancedCompressor");
